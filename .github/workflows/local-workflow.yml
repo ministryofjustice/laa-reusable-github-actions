@@ -26,9 +26,6 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #--v7.0.1
 
-      - name: Test notify.sh against a mock webhook
-        run: bash .github/actions/slack-notify/test.sh
-
       - name: Action skips when no webhook is set
         uses: ./.github/actions/slack-notify
         with:

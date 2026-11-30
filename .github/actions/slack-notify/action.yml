@@ -1,5 +1,5 @@
 name: "Slack Notify"
-description: "Posts a colour-coded success, warning or danger message to a Slack incoming webhook. Does nothing when no webhook is set."
+description: "Posts a colour-coded success, warning or danger message to a Slack incoming webhook, in a standard format. Does nothing when no webhook is set."
 
 inputs:
   webhook_url:
@@ -7,43 +7,59 @@ inputs:
     required: false
     default: ""
   tier:
-    description: "success, warning or danger. A job.status value (success, failure, cancelled) is also accepted."
+    description: "success, warning or danger. A job.status value (success, failure, cancelled) is also accepted. Anything else is sent as danger."
     required: true
   title:
     description: "One-line summary, shown in bold."
     required: true
   message:
-    description: "Optional body, in Slack mrkdwn."
-    required: false
-    default: ""
-  fields:
-    description: "Optional Key=Value pairs, one per line, shown as a two-column grid. At most 10."
-    required: false
-    default: ""
-  links:
-    description: "Optional Label=URL pairs, one per line, shown as a row of links for investigating. Only https URLs are used."
-    required: false
-    default: ""
-  link_url:
-    description: "Link shown in the footer. Defaults to the current workflow run."
+    description: "Optional body in Slack mrkdwn, for details and links."
     required: false
     default: ""
   fail_on_error:
-    description: "Fail the step when Slack rejects the message or cannot be reached. By default it only logs a warning."
+    description: "Fail the step when Slack rejects the message or cannot be reached. By default it only logs the error."
     required: false
     default: "false"
 
 runs:
   using: "composite"
   steps:
-    - shell: bash
-      env:
-        WEBHOOK_URL: ${{ inputs.webhook_url }}
-        TIER: ${{ inputs.tier }}
-        TITLE: ${{ inputs.title }}
-        MESSAGE: ${{ inputs.message }}
-        FIELDS: ${{ inputs.fields }}
-        LINKS: ${{ inputs.links }}
-        LINK_URL: ${{ inputs.link_url }}
-        FAIL_ON_ERROR: ${{ inputs.fail_on_error }}
-      run: bash "$GITHUB_ACTION_PATH/notify.sh"
+    - if: inputs.webhook_url != ''
+      uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
+      with:
+        webhook: ${{ inputs.webhook_url }}
+        webhook-type: incoming-webhook
+        errors: ${{ inputs.fail_on_error }}
+        payload: |
+          {
+            "text": ${{ toJSON(format('{0} [{1}] {2}',
+              inputs.tier == 'success' && ':white_check_mark:' || (inputs.tier == 'warning' || inputs.tier == 'cancelled') && ':warning:' || ':rotating_light:',
+              inputs.tier == 'success' && 'SUCCESS' || (inputs.tier == 'warning' || inputs.tier == 'cancelled') && 'WARNING' || 'DANGER',
+              inputs.title)) }},
+            "attachments": [{
+              "color": "${{ inputs.tier == 'success' && '#2EB67D' || (inputs.tier == 'warning' || inputs.tier == 'cancelled') && '#ECB22E' || '#E01E5A' }}",
+              "blocks": [
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": ${{ toJSON(format('{0} *[{1}] {2}*{3}{4}',
+                      inputs.tier == 'success' && ':white_check_mark:' || (inputs.tier == 'warning' || inputs.tier == 'cancelled') && ':warning:' || ':rotating_light:',
+                      inputs.tier == 'success' && 'SUCCESS' || (inputs.tier == 'warning' || inputs.tier == 'cancelled') && 'WARNING' || 'DANGER',
+                      inputs.title,
+                      inputs.message != '' && fromJSON('"\n"') || '',
+                      inputs.message)) }}
+                  }
+                },
+                {
+                  "type": "context",
+                  "elements": [{
+                    "type": "mrkdwn",
+                    "text": ${{ toJSON(format('<{0}/{1}/actions/runs/{2}|{3} · {4} #{5}> · <{0}/{1}/commit/{6}|commit> · {7}',
+                      github.server_url, github.repository, github.run_id, github.event.repository.name,
+                      github.workflow, github.run_number, github.sha, github.actor)) }}
+                  }]
+                }
+              ]
+            }]
+          }

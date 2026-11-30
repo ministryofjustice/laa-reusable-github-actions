@@ -1,16 +1,16 @@
 # Slack Notify — Composite Action
 
-Posts a colour-coded message to a Slack incoming webhook:
+Posts a colour-coded message to a Slack incoming webhook in a standard format. It is a thin wrapper around [`slackapi/slack-github-action`](https://github.com/slackapi/slack-github-action), which does the sending, retries and error handling.
 
 | Tier | Colour | Use for |
 |---|---|---|
-| `success` | Green | Something finished as intended: deploy done, tests passed |
-| `warning` | Yellow | Degraded, or needs a look within a working day |
-| `danger` | Red | Broken, insecure or affecting users |
+| ✅ `success` | Green | Something finished as intended: deploy done, tests passed |
+| ⚠️ `warning` | Yellow | Degraded, or needs a look within a working day |
+| 🚨 `danger` | Red | Broken, insecure or affecting users |
 
-GitHub's `job.status` values are accepted too: `failure` maps to `danger` and `cancelled` to `warning`.
+GitHub's `job.status` values are accepted too: `failure` maps to `danger` and `cancelled` to `warning`. Any other value is sent as `danger`.
 
-**When no webhook is set, the action does nothing and exits successfully.** That means a shared workflow can include it without changing anything for callers who haven't opted in.
+**When no webhook is set, the action does nothing.** That means a shared workflow can include it without changing anything for callers who haven't opted in.
 
 ## Usage
 
@@ -22,19 +22,26 @@ GitHub's `job.status` values are accepted too: `failure` maps to `danger` and `c
           webhook_url: ${{ secrets.ENV_SLACK_WEBHOOK_URL }}
           tier: ${{ job.status }}
           title: "Deploy to ${{ inputs.environment }}: ${{ job.status }}"
-          fields: |
-            Environment=${{ inputs.environment }}
-            Version=${{ inputs.version }}
-          links: |
-            Grafana=https://grafana.live.cloud-platform.service.justice.gov.uk/d/<dashboard>?var-namespace=${{ inputs.namespace }}
-            Pods=https://<your-logs-or-k8s-view>
+          message: |
+            *Environment:* ${{ inputs.environment }}   *Version:* ${{ inputs.version }}
+            :link: <https://grafana.live.cloud-platform.service.justice.gov.uk/dashboards|Grafana>
 ```
 
-The message shows the title in bold, then the body, then the fields as a two-column grid, then a 🔗 row of links. A footer links to the workflow run and the commit, and names who triggered it.
+The message shows the tier emoji and title in bold, then the body. A footer links to the workflow run and the commit, and names who triggered it.
+
+## Inputs
+
+| Name | Required | Default | Description |
+|---|---|---|---|
+| `webhook_url` | No | `""` | Slack incoming webhook URL, passed from a secret. When empty, the action skips. |
+| `tier` | Yes | | `success`, `warning` or `danger`, or a `job.status` value. |
+| `title` | Yes | | One-line summary. |
+| `message` | No | `""` | Body in Slack mrkdwn. Put details and investigation links here, e.g. `<https://…\|Grafana>`. |
+| `fail_on_error` | No | `false` | When `true`, a Slack error fails the step. By default it is only logged, so a Slack outage never fails a deploy. |
 
 ## Which links to include
 
-The footer always links the run (job logs) and the commit. For `warning` and `danger`, add the places someone would look first:
+For `warning` and `danger`, add the places someone would look first to `message`:
 
 | Alert | Links worth adding |
 |---|---|
@@ -44,19 +51,6 @@ The footer always links the run (job logs) and the commit. For `warning` and `da
 | Anything with a runbook | The runbook page |
 
 Keep links to pages behind sign-in. Never put a token or signed URL in a link.
-
-## Inputs
-
-| Name | Required | Default | Description |
-|---|---|---|---|
-| `webhook_url` | No | `""` | Slack incoming webhook URL, passed from a secret. When empty, the action skips. |
-| `tier` | Yes | | `success`, `warning` or `danger`, or a `job.status` value. Any other value fails the step. |
-| `title` | Yes | | One-line summary. `<`, `>` and `&` are escaped. |
-| `message` | No | `""` | Body in Slack mrkdwn. Passed through as is, so links like `<https://…\|text>` work. Capped at 3000 characters. |
-| `fields` | No | `""` | `Key=Value` pairs, one per line. Lines without `=` are ignored. At most 10 are shown. |
-| `links` | No | `""` | `Label=URL` pairs, one per line, shown as a row of links. Only `https` URLs without spaces, `\|`, `<` or `>` are used; others are dropped with a warning. |
-| `link_url` | No | the run | Footer link. Defaults to the current workflow run. |
-| `fail_on_error` | No | `false` | When `true`, a Slack error fails the step. By default it only logs a warning, so a Slack outage never fails a deploy. |
 
 ## Adding it to a shared workflow as opt-in
 
@@ -91,7 +85,3 @@ Secrets can't appear in an `if:`. The empty-webhook check inside the action is w
 - **One webhook per channel:** store `ENV_SLACK_WEBHOOK_URL` as a GitHub environment secret, so each job picks up the right channel. Environments can share a webhook, for example dev, test and preprod all posting to one non-prod channel, and be split later by changing the secret. Avoid plain `SLACK_WEBHOOK_URL`: the Snyk SCA workflow already uses it for the shared `#laa-snyk-alerts` channel.
 - **Volume:** a notification on every merge adds up. Make sure the channel can take it without people muting it.
 - **Someone owns danger:** a `danger` message needs a named owner who acts on it.
-
-## Testing
-
-`.github/actions/slack-notify/test.sh` runs the script against a local mock webhook. It needs bash, jq, curl and python3. The repo's PR workflow runs it, then runs the action once with no webhook to confirm it skips.
