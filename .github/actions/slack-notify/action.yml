@@ -1,0 +1,49 @@
+name: "Slack Notify"
+description: "Posts a colour-coded success, warning or danger message to a Slack incoming webhook. Does nothing when no webhook is set."
+
+inputs:
+  webhook_url:
+    description: "Slack incoming webhook URL. Pass it from a secret. When empty, the action skips without error."
+    required: false
+    default: ""
+  tier:
+    description: "success, warning or danger. A job.status value (success, failure, cancelled) is also accepted."
+    required: true
+  title:
+    description: "One-line summary, shown in bold."
+    required: true
+  message:
+    description: "Optional body, in Slack mrkdwn."
+    required: false
+    default: ""
+  fields:
+    description: "Optional Key=Value pairs, one per line, shown as a two-column grid. At most 10."
+    required: false
+    default: ""
+  links:
+    description: "Optional Label=URL pairs, one per line, shown as a row of links for investigating. Only https URLs are used."
+    required: false
+    default: ""
+  link_url:
+    description: "Link shown in the footer. Defaults to the current workflow run."
+    required: false
+    default: ""
+  fail_on_error:
+    description: "Fail the step when Slack rejects the message or cannot be reached. By default it only logs a warning."
+    required: false
+    default: "false"
+
+runs:
+  using: "composite"
+  steps:
+    - shell: bash
+      env:
+        WEBHOOK_URL: ${{ inputs.webhook_url }}
+        TIER: ${{ inputs.tier }}
+        TITLE: ${{ inputs.title }}
+        MESSAGE: ${{ inputs.message }}
+        FIELDS: ${{ inputs.fields }}
+        LINKS: ${{ inputs.links }}
+        LINK_URL: ${{ inputs.link_url }}
+        FAIL_ON_ERROR: ${{ inputs.fail_on_error }}
+      run: bash "$GITHUB_ACTION_PATH/notify.sh"
