@@ -120,7 +120,7 @@ jobs:
           client_secret: ${{ secrets.SNYK_CLIENT_SECRET }}
 
       - name: Set up Java
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
         with:
           distribution: ${{ inputs.java_distribution }}
           java-version: ${{ inputs.java_version }}
@@ -186,7 +186,7 @@ jobs:
 
       - name: Upload SARIF files
         if: always() && hashFiles(format('{0}/sarif/*.sarif', inputs.working_directory)) != ''
-        uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
         with:
           sarif_file: ${{ inputs.working_directory }}/sarif
 

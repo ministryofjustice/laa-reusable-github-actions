@@ -56,6 +56,7 @@ workflow on your remote repo by calling `ministryofjustice/laa-reusable-github-a
 - image-scan (trivy)
 - python-linting-and-formatting
 - secret-detection (trufflehog)
+- [slack-notify](docs/README-slack-notify.md) (colour-coded success / warning / danger message to a Slack webhook; skips when no webhook is set)
 - snyk-auth (Snyk OAuth token exchange, used by the `sast.yml` and `snyk-sca-scan.yml` workflows)
 
 ## Invoking an action
