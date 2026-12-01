@@ -1,0 +1,42 @@
+name: Run MegaLinter
+description: Runs the MegaLinter workflow with LAA's configuration
+
+jobs:
+  megalinter-run:
+    - name: MegaLinter
+      uses: oxsecurity/megalinter@f2fe8c1cba37091848df3e524066c8c23ef353ed
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        SARIF_REPORTER: true # Required to allow for posting to GitHub security tab for better visibility
+        FLAVOR_SUGGESTIONS: false
+        PRINT_ALPACA: false
+        SHOW_ELAPSED_TIME: true
+
+        # Grafana reporting: https://megalinter.io/observability/grafana/
+        # API_REPORTER: true
+        # API_REPORTER_PROVIDER: grafana
+        # API_REPORTER_URL:
+        # API_REPORTER_METRICS_URL:
+        # POST_COMMANDS:
+        #   - command: GRAFANA_URL=${{ secrets.GRAFANA_URL }} GRAFANA_TOKEN=${{ secrets.GRAFANA_TOKEN }} npx mega-linter-runner --upload-dashboards grafana
+        #     continue_if_failed: true
+
+        # List of approved linters
+        ENABLE_LINTERS:
+          - ACTION_ZIZMOR
+          - JAVASCRIPT_ES
+          - JSX_ESLINT
+          - KUBERNETES_HELM
+          - MARKDOWN_MARKDOWNLINT
+          - PYTHON_RUFF
+          - PYTHON_RUFF_FORMAT
+          - REPOSITORY_TRUFFLEHOG
+          - RUBY_RUBOCOP
+          - TERRAFORM_TFLINT
+          - TSX_ESLINT
+          - TYPESCRIPT_ES
+
+        # Linter configurations
+        ## ACTION_ZIZMOR
+        ACTION_DIRECTORY: .github
+        ACTION_ZIZMOR_FILTER_REGEX_EXCLUDE: dependabot.yml

@@ -1,10 +1,12 @@
+# More information on the MegaLinter workflow can be found on the LAA Developer Portal
+# https://developer-portal.laa.service.justice.gov.uk/docs/megalinter
+
 name: MegaLinter
 
-on:
-  pull_request:
-    branches:
-      - main
-      - master
+on: workflow_call
+#  pull_request:
+#    branches:
+#      - ${{ github.event.repository.default_branch }}
 
 permissions: {}
 
@@ -24,25 +26,25 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: MegaLinter
-        id: ml
-        uses: oxsecurity/megalinter@f2fe8c1cba37091848df3e524066c8c23ef353ed
+      - name: MegaLinter - Public repository
+        id: ml-public
+        if: ${{ github.event.repository.visibility == 'public' }}
+        uses: $/.github/actions/mega-linter-run
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SARIF_REPORTER: true # Required to allow for posting to GitHub security tab for better visibility
-          ACTION_DIRECTORY: .github
-          ACTION_ZIZMOR_FILTER_REGEX_EXCLUDE: dependabot.yml
-          FLAVOR_SUGGESTIONS: false
+          GITHUB_COMMENT_REPORTER: false
+          # CONSOLE_REPORTER: false # Potentially could be used to hide results from console output too
 
-          # List of approved linters
-          ENABLE_LINTERS: ACTION_ZIZMOR,MARKDOWN_MARKDOWNLINT
+      - name: MegaLinter - Private/Internal repository
+        id: ml-private
+        if: ${{ github.event.repository.visibility != 'public' }}
+        uses: $/.github/actions/mega-linter-run
 
-          # To use custom environment variables, add .mega-linter.yml to the root of your repository
-          # Note: This does not override environment variables established in this workflow
-          # For example, you may only wish to run the linter on the diff between your branch and the default
-          # You can do this using: VALIDATE_ALL_CODEBASE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-          # You can find a sample file here: /.github/workflows/mega-linter/.mega-linter.yml
-          # Documentation: https://megalinter.io/configuration
+        # To use custom environment variables for MegaLinter, add .mega-linter.yml to the root of your repository
+        # Note: This does not override environment variables established in this workflow
+        # For example, you may only wish to run the linter on the diff between your branch and the default
+        # You can do this using: VALIDATE_ALL_CODEBASE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        # You can find a sample file here: /.github/workflows/mega-linter/.mega-linter.yml
+        # Documentation: https://megalinter.io/configuration
 
       - name: Archive MegaLinter artifacts
         if: ${{ !cancelled() }}
@@ -61,7 +63,7 @@ jobs:
         run: |
           #!/bin/bash
           if ! jq -e '[.runs[].results[]?] | length > 0' './megalinter-reports/megalinter-report.sarif' > /dev/null; then
-            echo "SARIF file exists, but is empty"
+            echo "SARIF file exists, but is empty. This is expected if no vulnerabilities have been found."
             exit 1
           else
             echo "SARIF file exists and contains data"
@@ -72,3 +74,32 @@ jobs:
         uses: github/codeql-action/upload-sarif@52cf1852265d99e9bea071b03366fc777a602909
         with:
           sarif_file: "megalinter-reports/megalinter-report.sarif"
+
+      # - name: Create Pull Request with applied fixes
+      #   id: pr-fixes
+      #   if: github.event_name == schedule && env.APPLY_FIXES_EVENT == 'all'
+      #   uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1
+      #   with:
+      #     token: ${{ secrets.GITHUB_TOKEN }}
+      #     commit-message: "[LAA MegaLinter] Apply automatic fixes"
+      #     title: "[LAA MegaLinter] Apply automatic fixes"
+      #     labels: laa-megalinter
+      # - name: Create PR output
+      #   if: github.event_name == schedule && env.APPLY_FIXES_EVENT == 'all'
+      #   env:
+      #     PULL_REQUEST_NUMBER: ${{ steps.pr-fixes.outputs.pull-request-number }}
+      #     PULL_REQUEST_URL: ${{ steps.pr-fixes.outputs.pull-request-url }}
+      #   run: |
+      #     echo "Pull request created: #${PULL_REQUEST_NUMBER} - ${PULL_REQUEST_URL}"
+      #
+      # - name: Set GitHub actions to owner of git file for modification
+      #   if: github.event_name == schedule && env.APPLY_FIXES_EVENT == 'all'
+      #   run: sudo chown -Rc $UID .git/
+      # - name: Commit and push applied linter fixes to pull request
+      #   if: github.event_name == schedule && env.APPLY_FIXES_EVENT == 'all'
+      #   uses: stefanzweifel/git-auto-commit-action@d0b01107b5db882071f96de5dd4b54961ea93f4c
+      #   with:
+      #     branch: ${{ github.event.pull_request.head.ref || github.head_ref || github.ref }}
+      #     commit_message: "[LAA MegaLinter] Apply linters fixes"
+      #     commit_user_name:
+      #     commit_user_email:
