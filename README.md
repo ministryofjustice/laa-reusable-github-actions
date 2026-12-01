@@ -26,6 +26,7 @@ See dedicated READMEs where available
 - [Build and Push Image (Modernisation Platform)](docs/README-mp-build-push.md)
 - [Deploy via Helm (Cloud Platform). For use with a dedicated generic-service helm chart](docs/README-cp-deploy.md)
 - [Build, Push and Deploy via Helm (Cloud Platform). For use with a dedicated generic-service helm chart](docs/README-cp-build-push-deploy.md)
+- [Compute snapshot version](docs/README-compute-version.md#compute-snapshot-version-workflow) (`{major}.{minor}.{patch}-{short-sha}-SNAPSHOT`, e.g. for pull request image tags)
 
 ## Invoking a workflow
 
@@ -50,6 +51,7 @@ workflow on your remote repo by calling `ministryofjustice/laa-reusable-github-a
 
 - authenticate_to_cluster (k8s auth)
 - build-and-push / build_and_push_with_cache (Docker build and push to a registry)
+- [compute-version](docs/README-compute-version.md) (next semver from the last `v*` Release Tag and Conventional Commits)
 - ecr-auth (bundled AWS and ECR auth)
 - helm-deploy (helm upgrade, for use with a dedicated generic-service helm chart)
 - helm-kube-score (kube-score via helm templating)
