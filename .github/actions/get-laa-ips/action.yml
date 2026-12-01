@@ -1,0 +1,25 @@
+name: Get LAA IPs
+description: >-
+  Fetches the shared LAA IP allowlist (ministryofjustice/laa-ip-allowlist cidrs.txt) and formats it for a
+  helm --set ingress annotation. Fails if the list is empty so an ingress is never left open to the internet.
+
+outputs:
+  laa-ips:
+    description: Comma-separated CIDRs with commas escaped for helm --set
+    value: ${{ steps.fetch.outputs.laa-ips }}
+
+runs:
+  using: composite
+  steps:
+    - name: Fetch LAA IP allowlist
+      id: fetch
+      shell: bash
+      run: |
+        set -euo pipefail
+        laa_ips=$(curl -fsS https://raw.githubusercontent.com/ministryofjustice/laa-ip-allowlist/main/cidrs.txt \
+          | tr -d ' ' | sed '/^$/d' | paste -sd ',' - | sed 's/,/\\,/g')
+        if [ -z "${laa_ips}" ]; then
+          echo "::error::Failed to fetch LAA allowlist CIDRs"
+          exit 1
+        fi
+        echo "laa-ips=${laa_ips}" >> "$GITHUB_OUTPUT"
