@@ -24,6 +24,7 @@ jobs:
         # List of approved linters
         ENABLE_LINTERS:
           - ACTION_ZIZMOR
+          - DOCKERFILE_HADOLINT
           - JAVASCRIPT_ES
           - JSX_ESLINT
           - KUBERNETES_HELM
@@ -35,6 +36,7 @@ jobs:
           - TERRAFORM_TFLINT
           - TSX_ESLINT
           - TYPESCRIPT_ES
+          - YAML_YAMLLINT
 
         # Linter configurations
         ## ACTION_ZIZMOR
