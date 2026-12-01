@@ -95,8 +95,9 @@ An alert is sent only when `snyk test` reports vulnerabilities at or above `mini
 least one webhook secret is set. Scan failures (authentication, network, dependency resolution, no projects found) fail
 the job but do **not** send an alert, so operational problems are not mistaken for security findings.
 
-The alert contains the repository, the count of findings by severity, up to 15 affected packages, the scan time, a link
-to the workflow run and a link to the repository's code scanning alerts. Every failing run alerts, so a finding keeps
+Alerts are posted by the [`slack-notify`](README-slack-notify.md) action as a 🚨 danger message: the repository, the
+threshold, the count of findings by severity, up to 15 affected packages and a link to the code scanning alerts, with
+the standard footer linking the run and commit. Every failing run alerts, so a finding keeps
 being reported until it is fixed, the dependency is upgraded, or an explicit ignore with a reason and expiry is added to
 the `.snyk` policy file. How often that is depends on the caller's schedule.
 
