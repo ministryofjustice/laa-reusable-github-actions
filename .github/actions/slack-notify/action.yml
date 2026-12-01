@@ -32,20 +32,18 @@ runs:
         errors: ${{ inputs.fail_on_error }}
         payload: |
           {
-            "text": ${{ toJSON(format('{0} [{1}] {2}',
-              inputs.tier == 'success' && ':white_check_mark:' || (inputs.tier == 'warning' || inputs.tier == 'cancelled') && ':warning:' || ':rotating_light:',
-              inputs.tier == 'success' && 'SUCCESS' || (inputs.tier == 'warning' || inputs.tier == 'cancelled') && 'WARNING' || 'DANGER',
-              inputs.title)) }},
             "attachments": [{
+              "fallback": ${{ toJSON(format('{0} {1}',
+                inputs.tier == 'success' && ':white_check_mark:' || (inputs.tier == 'warning' || inputs.tier == 'cancelled') && ':warning:' || ':rotating_light:',
+                inputs.title)) }},
               "color": "${{ inputs.tier == 'success' && '#2EB67D' || (inputs.tier == 'warning' || inputs.tier == 'cancelled') && '#ECB22E' || '#E01E5A' }}",
               "blocks": [
                 {
                   "type": "section",
                   "text": {
                     "type": "mrkdwn",
-                    "text": ${{ toJSON(format('{0} *[{1}] {2}*{3}{4}',
+                    "text": ${{ toJSON(format('{0} *{1}*{2}{3}',
                       inputs.tier == 'success' && ':white_check_mark:' || (inputs.tier == 'warning' || inputs.tier == 'cancelled') && ':warning:' || ':rotating_light:',
-                      inputs.tier == 'success' && 'SUCCESS' || (inputs.tier == 'warning' || inputs.tier == 'cancelled') && 'WARNING' || 'DANGER',
                       inputs.title,
                       inputs.message != '' && fromJSON('"\n"') || '',
                       inputs.message)) }}
