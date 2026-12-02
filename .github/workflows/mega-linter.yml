@@ -3,12 +3,7 @@
 
 name: MegaLinter
 
-on:
-  workflow_call:
-    secrets:
-      GITHUB_TOKEN:
-        description: Used to authenticate the workflow job
-        required: true
+on: workflow_call
 #  pull_request:
 #    branches:
 #      - ${{ github.event.repository.default_branch }}
@@ -23,6 +18,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      security-events: write
 
     steps:
       - name: Checkout Code
@@ -34,7 +30,9 @@ jobs:
       - name: MegaLinter - Public repository
         id: ml-public
         if: ${{ github.event.repository.visibility == 'public' }}
-        uses: $/.github/actions/mega-linter-run
+        uses: ministryofjustice/laa-reusable-github-actions/.github/actions/mega-linter-run@sre-292-mega-linter-implementation
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
         env:
           GITHUB_COMMENT_REPORTER: false
           # CONSOLE_REPORTER: false # Potentially could be used to hide results from console output too
@@ -42,7 +40,9 @@ jobs:
       - name: MegaLinter - Private/Internal repository
         id: ml-private
         if: ${{ github.event.repository.visibility != 'public' }}
-        uses: $/.github/actions/mega-linter-run
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+        uses: ministryofjustice/laa-reusable-github-actions/.github/actions/mega-linter-run@sre-292-mega-linter-implementation
 
         # To use custom environment variables for MegaLinter, add .mega-linter.yml to the root of your repository
         # Note: This does not override environment variables established in this workflow

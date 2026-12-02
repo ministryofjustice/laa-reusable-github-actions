@@ -1,17 +1,19 @@
 name: Run MegaLinter
 description: Runs the MegaLinter workflow with LAA's configuration
 
-secrets:
-  GITHUB_TOKEN:
-    description: Used to authenticate the workflow job
+inputs:
+  github-token:
+    description: Used to authenticate MegaLinter (pass secrets.GITHUB_TOKEN)
     required: true
 
-jobs:
-  megalinter-run:
+runs:
+  using: composite
+  steps:
     - name: MegaLinter
       uses: oxsecurity/megalinter@f2fe8c1cba37091848df3e524066c8c23ef353ed
+      id: ml-run
       env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
         SARIF_REPORTER: true # Required to allow for posting to GitHub security tab for better visibility
         FLAVOR_SUGGESTIONS: false
         PRINT_ALPACA: false
@@ -42,7 +44,6 @@ jobs:
           - TSX_ESLINT
           - TYPESCRIPT_ES
           - YAML_YAMLLINT
-
         # Linter configurations
         ## ACTION_ZIZMOR
         ACTION_DIRECTORY: .github
