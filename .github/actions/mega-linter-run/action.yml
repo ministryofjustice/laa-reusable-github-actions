@@ -1,6 +1,11 @@
 name: Run MegaLinter
 description: Runs the MegaLinter workflow with LAA's configuration
 
+secrets:
+  GITHUB_TOKEN:
+    description: Used to authenticate the workflow job
+    required: true
+
 jobs:
   megalinter-run:
     - name: MegaLinter

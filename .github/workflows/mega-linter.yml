@@ -3,7 +3,12 @@
 
 name: MegaLinter
 
-on: workflow_call
+on:
+  workflow_call:
+    secrets:
+      GITHUB_TOKEN:
+        description: Used to authenticate the workflow job
+        required: true
 #  pull_request:
 #    branches:
 #      - ${{ github.event.repository.default_branch }}
