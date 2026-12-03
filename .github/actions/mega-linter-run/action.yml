@@ -10,7 +10,7 @@ runs:
   using: composite
   steps:
     - name: MegaLinter
-      uses: oxsecurity/megalinter@f2fe8c1cba37091848df3e524066c8c23ef353ed
+      shell: bash
       id: ml-run
       env:
         GITHUB_TOKEN: ${{ inputs.github-token }}
@@ -48,3 +48,5 @@ runs:
         ## ACTION_ZIZMOR
         ACTION_DIRECTORY: .github
         ACTION_ZIZMOR_FILTER_REGEX_EXCLUDE: dependabot.yml
+      run: |
+        docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:rw -v $(pwd):rw ghcr.io/oxsecurity/megalinter@sha256:408913d5de428a7a8a82a6dc9693d54dd213c87b4feac997c9288803227a3820
