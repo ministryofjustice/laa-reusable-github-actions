@@ -15,4 +15,16 @@ runs:
       env:
         GITHUB_TOKEN: ${{ inputs.github-token }}
       run: |
-        docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:rw -v "$(pwd):/tmp/lint:rw" --env-file "${{ github.action_path }}/mega-linter.env" -e GITHUB_TOKEN -e GITHUB_COMMENT_REPORTER ghcr.io/oxsecurity/megalinter@sha256:408913d5de428a7a8a82a6dc9693d54dd213c87b4feac997c9288803227a3820
+        docker run --rm \
+          -v /var/run/docker.sock:/var/run/docker.sock:rw \
+          -v "$(pwd):/tmp/lint:rw" \
+          -v "${GITHUB_STEP_SUMMARY}:${GITHUB_STEP_SUMMARY}:rw" \
+          -v "${GITHUB_EVENT_PATH}:${GITHUB_EVENT_PATH}:ro" \
+          --env-file "${{ github.action_path }}/mega-linter.env" \
+          -e GITHUB_TOKEN -e GITHUB_COMMENT_REPORTER \
+          -e GITHUB_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_SHA -e GITHUB_REF \
+          -e GITHUB_REF_NAME -e GITHUB_EVENT_NAME -e GITHUB_EVENT_PATH \
+          -e GITHUB_RUN_ID -e GITHUB_SERVER_URL -e GITHUB_API_URL \
+          -e GITHUB_HEAD_REF -e GITHUB_BASE_REF -e GITHUB_WORKFLOW -e GITHUB_ACTOR \
+          -e GITHUB_STEP_SUMMARY \
+          ghcr.io/oxsecurity/megalinter@sha256:408913d5de428a7a8a82a6dc9693d54dd213c87b4feac997c9288803227a3820

@@ -74,16 +74,20 @@ jobs:
         id: sarif-check
         if: ${{ !cancelled() }}
         run: |
-          #!/bin/bash
-          if ! jq -e '[.runs[].results[]?] | length > 0' './megalinter-reports/megalinter-report.sarif' > /dev/null; then
-            echo "SARIF file exists, but is empty. This is expected if no vulnerabilities have been found."
-            exit 1
-          else
+          SARIF_FILE='./megalinter-reports/megalinter-report.sarif'
+          if [ ! -f "$SARIF_FILE" ]; then
+            echo "SARIF file not found, skipping upload."
+            echo "has_results=false" >> "$GITHUB_OUTPUT"
+          elif jq -e '[.runs[].results[]?] | length > 0' "$SARIF_FILE" > /dev/null; then
             echo "SARIF file exists and contains data"
+            echo "has_results=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "SARIF file exists, but is empty. This is expected if no vulnerabilities have been found."
+            echo "has_results=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: SARIF upload to GitHub Security tab
-        if: steps.sarif-check.outcome != 'failure'
+        if: ${{ !cancelled() && steps.sarif-check.outputs.has_results == 'true' }}
         uses: github/codeql-action/upload-sarif@52cf1852265d99e9bea071b03366fc777a602909
         with:
           sarif_file: "megalinter-reports/megalinter-report.sarif"
