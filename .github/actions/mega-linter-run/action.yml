@@ -49,4 +49,5 @@ runs:
         ACTION_DIRECTORY: .github
         ACTION_ZIZMOR_FILTER_REGEX_EXCLUDE: dependabot.yml
       run: |
-        docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:rw -v $(pwd):$(pwd):rw -w $(pwd) ghcr.io/oxsecurity/megalinter@sha256:408913d5de428a7a8a82a6dc9693d54dd213c87b4feac997c9288803227a3820
+        ls -la $(pwd)
+        docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:rw -v $(pwd):$(pwd):rw ghcr.io/oxsecurity/megalinter@sha256:408913d5de428a7a8a82a6dc9693d54dd213c87b4feac997c9288803227a3820

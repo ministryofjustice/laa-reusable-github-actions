@@ -26,6 +26,7 @@ jobs:
       - name: Free up disk space
         shell: bash
         run: |
+          df -h /
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           sudo docker image prune --all --force
           df -h /
