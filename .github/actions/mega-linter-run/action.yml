@@ -14,39 +14,5 @@ runs:
       id: ml-run
       env:
         GITHUB_TOKEN: ${{ inputs.github-token }}
-        SARIF_REPORTER: true # Required to allow for posting to GitHub security tab for better visibility
-        FLAVOR_SUGGESTIONS: false
-        PRINT_ALPACA: false
-        SHOW_ELAPSED_TIME: true
-
-        # Grafana reporting: https://megalinter.io/observability/grafana/
-        # API_REPORTER: true
-        # API_REPORTER_PROVIDER: grafana
-        # API_REPORTER_URL:
-        # API_REPORTER_METRICS_URL:
-        # POST_COMMANDS:
-        #   - command: GRAFANA_URL=${{ secrets.GRAFANA_URL }} GRAFANA_TOKEN=${{ secrets.GRAFANA_TOKEN }} npx mega-linter-runner --upload-dashboards grafana
-        #     continue_if_failed: true
-
-        # List of approved linters
-        ENABLE_LINTERS: >-
-          ACTION_ZIZMOR,
-          DOCKERFILE_HADOLINT,
-          JAVASCRIPT_ES,
-          JSX_ESLINT,
-          KUBERNETES_HELM,
-          MARKDOWN_MARKDOWNLINT,
-          PYTHON_RUFF,
-          PYTHON_RUFF_FORMAT,
-          REPOSITORY_TRUFFLEHOG,
-          RUBY_RUBOCOP,
-          TERRAFORM_TFLINT,
-          TSX_ESLINT,
-          TYPESCRIPT_ES,
-          YAML_YAMLLINT
-        # Linter configurations
-        ## ACTION_ZIZMOR
-        ACTION_DIRECTORY: .github
-        ACTION_ZIZMOR_FILTER_REGEX_EXCLUDE: dependabot.yml
       run: |
-        docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:rw -v $(pwd):/tmp/lint:rw ghcr.io/oxsecurity/megalinter@sha256:408913d5de428a7a8a82a6dc9693d54dd213c87b4feac997c9288803227a3820
+        docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:rw -v "$(pwd):/tmp/lint:rw" --env-file "${{ github.action_path }}/mega-linter.env" -e GITHUB_TOKEN -e GITHUB_COMMENT_REPORTER ghcr.io/oxsecurity/megalinter@sha256:408913d5de428a7a8a82a6dc9693d54dd213c87b4feac997c9288803227a3820
