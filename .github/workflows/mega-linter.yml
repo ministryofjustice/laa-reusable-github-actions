@@ -4,9 +4,6 @@
 name: MegaLinter
 
 on: workflow_call
-#  pull_request:
-#    branches:
-#      - ${{ github.event.repository.default_branch }}
 
 permissions: {}
 
@@ -27,7 +24,7 @@ jobs:
       - name: Free up disk space
         shell: bash
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
           sudo docker image prune --all --force
 
       - name: Checkout Code
@@ -96,33 +93,18 @@ jobs:
       # Automatic code fixing
       - name: Create Pull Request with applied fixes
         id: pr-fixes
-        # if: github.event_name == schedule && env.APPLY_FIXES_EVENT == 'all'
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.event_name == 'schedule' }}
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+          base: ${{ github.event.repository.default_branch }}
           commit-message: "[LAA MegaLinter] Apply automatic fixes"
           title: "[LAA MegaLinter] Apply automatic fixes"
           labels: laa-megalinter
       - name: Create PR output
-        # if: github.event_name == schedule && env.APPLY_FIXES_EVENT == 'all'
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.event_name == 'schedule' && steps.pr-fixes.outputs.pull-request-number != '' }}
         env:
           PULL_REQUEST_NUMBER: ${{ steps.pr-fixes.outputs.pull-request-number }}
           PULL_REQUEST_URL: ${{ steps.pr-fixes.outputs.pull-request-url }}
         run: |
           echo "Pull request created: #${PULL_REQUEST_NUMBER} - ${PULL_REQUEST_URL}"
-
-      - name: Set GitHub actions to owner of git file for modification
-        # if: github.event_name == schedule && env.APPLY_FIXES_EVENT == 'all'
-        if: ${{ !cancelled() }}
-        run: sudo chown -Rc $UID .git/
-      - name: Commit and push applied linter fixes to pull request
-        # if: github.event_name == schedule && env.APPLY_FIXES_EVENT == 'all'
-        if: ${{ !cancelled() }}
-        uses: stefanzweifel/git-auto-commit-action@d0b01107b5db882071f96de5dd4b54961ea93f4c
-        with:
-          branch: ${{ github.event.pull_request.head.ref || github.head_ref || github.ref }}
-          commit_message: "[LAA MegaLinter] Apply linters fixes"
-          # commit_user_name:
-          # commit_user_email:
