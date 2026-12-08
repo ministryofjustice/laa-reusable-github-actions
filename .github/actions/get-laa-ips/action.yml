@@ -13,9 +13,11 @@ inputs:
     required: false
     default: "external staff;external github-actions"
   allowlist-ref:
-    description: "Branch, tag or SHA of laa-ip-allowlist to read."
+    description: >-
+      Branch, tag or commit SHA of laa-ip-allowlist to read. Defaults to a pinned commit that is updated with each
+      release of this action; set `main` to pick up CIDR changes at deploy time.
     required: false
-    default: main
+    default: b7308bde7b36a34c6d83b66169e1fdb7234cdd4f # v1.1.0-7-gb7308bd, 2026-12-07
 
 outputs:
   laa-ips:

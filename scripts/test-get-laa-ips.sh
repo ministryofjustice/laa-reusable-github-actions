@@ -191,6 +191,14 @@ status=0; run_script "$D" ALLOWLIST_REF="main&x=1" || status=$?
 assert_eq "exit 1" "1" "$status"
 assert_eq "nothing downloaded" "" "$(cat "$D/curl.log")"
 
+# ── TEST 10b: empty allowlist-ref → rejected ────────────────────────────────
+echo "TEST 10b: empty allowlist-ref is rejected"
+D=$(make_sandbox)
+status=0; run_script "$D" ALLOWLIST_REF="" || status=$?
+assert_eq "exit 1" "1" "$status"
+assert_contains "error" "allowlist-ref is empty" "$(cat "$D/stdout")"
+assert_eq "nothing downloaded" "" "$(cat "$D/curl.log")"
+
 # ── TEST 11: duplicates removed, order kept, bare IPs normalised ────────────
 echo "TEST 11: entries are de-duplicated in order and bare IPs become /32"
 D=$(make_sandbox)

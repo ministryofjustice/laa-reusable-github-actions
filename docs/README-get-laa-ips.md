@@ -13,6 +13,7 @@ written to your workspace, and the temporary directory is removed when the step 
 The step fails, rather than returning an empty or partial list, if:
 
 - the token exchange fails
+- `allowlist-ref` is set to an empty string
 - a tag or `allowlist-ref` contains disallowed characters
 - the files cannot be downloaded or read
 - no CIDRs match the groups
@@ -31,6 +32,14 @@ There is no anonymous fallback, because it would fail silently once the reposito
       contents: read
       id-token: write
 ```
+
+## Breaking change: the allowlist version is pinned
+
+By default the action reads `laa-ip-allowlist` at a pinned commit (`b7308bd`, merged on 7 December 2026, 7 commits after `v1.1.0`), not `main`. CIDR changes reach
+your service when you update to a release of this action that pins a newer commit, so a bad change to the list does
+not reach every service at once.
+
+To pick up CIDR changes at deploy time instead, set `allowlist-ref: main`.
 
 ## Usage
 
@@ -64,12 +73,12 @@ Allow staff and the Modernisation Platform live NAT gateways:
           groups: "external staff;external mp-live"
 ```
 
-Pin the allowlist to a specific version:
+Track the latest allowlist, so CIDR changes reach your service at deploy time:
 
 ```yaml
         with:
           groups: "external staff"
-          allowlist-ref: 9481218c446e00f5b42b43673f545d2ef4d5c28b
+          allowlist-ref: main
 ```
 
 ## Inputs
@@ -77,7 +86,7 @@ Pin the allowlist to a specific version:
 | Name | Required | Default | Description |
 |---|---|---|---|
 | `groups` | No | `external staff;external github-actions` | Tag groups, separated by semicolons or newlines. Tags within a group are space-separated and must all match (AND). A CIDR is included if it matches any group (OR). Tags may only contain letters, digits, hyphens and underscores. The default matches the legacy `cidrs.txt`. |
-| `allowlist-ref` | No | `main` | Branch, tag or commit SHA of `laa-ip-allowlist` to read. The default means CIDR updates reach services at deploy time. |
+| `allowlist-ref` | No | `b7308bd` (7 December 2026) | Branch, tag or commit SHA of `laa-ip-allowlist` to read. The pinned default is updated with releases of this action. Set `main` to pick up CIDR changes at deploy time. |
 
 ## Outputs
 
