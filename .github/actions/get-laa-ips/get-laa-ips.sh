@@ -30,7 +30,11 @@ if [ "${#group_args[@]}" -eq 0 ]; then
   exit 1
 fi
 
-if [[ ! "${ALLOWLIST_REF:-}" =~ ^[A-Za-z0-9._/-]+$ ]]; then
+if [ -z "${ALLOWLIST_REF:-}" ]; then
+  echo "::error::allowlist-ref is empty. Omit it to use the pinned default, or set a branch, tag or commit SHA of ${REPO}."
+  exit 1
+fi
+if [[ ! "${ALLOWLIST_REF}" =~ ^[A-Za-z0-9._/-]+$ ]]; then
   echo "::error::Invalid allowlist-ref '${ALLOWLIST_REF:-}'. Use a branch, tag or commit SHA."
   exit 1
 fi
