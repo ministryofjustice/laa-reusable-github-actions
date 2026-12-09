@@ -39,7 +39,7 @@ if [[ ! "${ALLOWLIST_REF}" =~ ^[A-Za-z0-9._/-]+$ ]]; then
   exit 1
 fi
 
-include_pingdom="${INCLUDE_PINGDOM:-false}"
+include_pingdom="${INCLUDE_PINGDOM-false}"
 if [[ "${include_pingdom}" != "true" && "${include_pingdom}" != "false" ]]; then
   echo "::error::Invalid include-pingdom '${include_pingdom}'. Use 'true' or 'false'."
   exit 1
