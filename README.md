@@ -53,7 +53,7 @@ workflow on your remote repo by calling `ministryofjustice/laa-reusable-github-a
 - build-and-push / build_and_push_with_cache (Docker build and push to a registry)
 - [compute-version](docs/README-compute-version.md) (next semver from the last `v*` Release Tag and Conventional Commits)
 - ecr-auth (bundled AWS and ECR auth)
-- get-laa-ips (LAA IP allowlist from `laa-ip-allowlist`, escaped for a `helm --set` ingress annotation; fails if empty)
+- [get-laa-ips](docs/README-get-laa-ips.md) (tag-filtered LAA IP allowlist from `laa-ip-allowlist` via Octo STS, escaped for a `helm --set` ingress annotation; requires `id-token: write`; fails if empty)
 - helm-deploy (helm upgrade, for use with a dedicated generic-service helm chart)
 - helm-kube-score (kube-score via helm templating)
 - image-scan (trivy)

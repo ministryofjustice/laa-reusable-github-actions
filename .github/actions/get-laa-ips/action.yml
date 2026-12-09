@@ -1,25 +1,47 @@
 name: Get LAA IPs
 description: >-
-  Fetches the shared LAA IP allowlist (ministryofjustice/laa-ip-allowlist cidrs.txt) and formats it for a
-  helm --set ingress annotation. Fails if the list is empty so an ingress is never left open to the internet.
+  Builds an IP allowlist from the tagged CIDRs in ministryofjustice/laa-ip-allowlist (laa-cidrs.yaml) and formats it
+  for a helm --set ingress annotation. Reads the repository with an Octo STS token, so the calling job needs
+  `id-token: write`. Fails if the list is empty so an ingress is never left open to the internet.
+
+inputs:
+  groups:
+    description: >-
+      Tag groups, separated by semicolons or newlines. Tags within a group are space-separated and must all match (AND); a CIDR is
+      included if it matches any group (OR). Tags may only contain letters, digits, hyphens and underscores. The
+      default matches the legacy cidrs.txt list.
+    required: false
+    default: "external staff;external github-actions"
+  allowlist-ref:
+    description: >-
+      Branch, tag or commit SHA of laa-ip-allowlist to read. Defaults to a pinned commit that is updated with each
+      release of this action; set `main` to pick up CIDR changes at deploy time.
+    required: false
+    default: b7308bde7b36a34c6d83b66169e1fdb7234cdd4f # v1.1.0-7-gb7308bd, 2026-12-07
 
 outputs:
   laa-ips:
     description: Comma-separated CIDRs with commas escaped for helm --set
-    value: ${{ steps.fetch.outputs.laa-ips }}
+    value: ${{ steps.build.outputs.laa-ips }}
+  allowlist:
+    description: Comma-separated CIDRs, unescaped
+    value: ${{ steps.build.outputs.allowlist }}
 
 runs:
   using: composite
   steps:
-    - name: Fetch LAA IP allowlist
-      id: fetch
+    - name: Obtain Octo STS token
+      id: octo_sts
+      uses: octo-sts/action@f603d3be9d8dd9871a265776e625a27b00effe05 # v1.1.1
+      with:
+        scope: ministryofjustice/laa-ip-allowlist
+        identity: laa-reusable-actions-get-laa-ips
+
+    - name: Build LAA IP allowlist
+      id: build
       shell: bash
-      run: |
-        set -euo pipefail
-        laa_ips=$(curl -fsS https://raw.githubusercontent.com/ministryofjustice/laa-ip-allowlist/main/cidrs.txt \
-          | tr -d ' ' | sed '/^$/d' | paste -sd ',' - | sed 's/,/\\,/g')
-        if [ -z "${laa_ips}" ]; then
-          echo "::error::Failed to fetch LAA allowlist CIDRs"
-          exit 1
-        fi
-        echo "laa-ips=${laa_ips}" >> "$GITHUB_OUTPUT"
+      env:
+        GH_TOKEN: ${{ steps.octo_sts.outputs.token }}
+        GROUPS_INPUT: ${{ inputs.groups }}
+        ALLOWLIST_REF: ${{ inputs.allowlist-ref }}
+      run: bash "${{ github.action_path }}/get-laa-ips.sh"
