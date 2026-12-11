@@ -1,7 +1,7 @@
 # More information on the MegaLinter workflow can be found on the LAA Developer Portal
 # https://developer-portal.laa.service.justice.gov.uk/docs/megalinter
 
-name: MegaLinter
+name: LAA MegaLinter
 
 on: workflow_call
 
@@ -11,6 +11,13 @@ jobs:
   megalinter:
     name: MegaLinter
     runs-on: ubuntu-latest
+
+    # Ensures that when the labels are added, this workflow only moves ahead when `apply-mega-linter-fixes` is selected
+    # This will also allow users with PRs open to also get automatic fixes
+    if: >-
+      ${{ github.event.action != 'labeled' || (
+      github.event.label.name == 'apply-mega-linter-fixes' &&
+      github.event.pull_request.head.repo.full_name == github.repository) }}
 
     permissions:
       actions: read
@@ -30,6 +37,8 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Fixes are applied on top of the PR branch itself rather than the merge commit
+          ref: ${{ github.event.action == 'labeled' && github.head_ref || '' }}
           persist-credentials: false
           fetch-depth: 0
 
@@ -89,22 +98,114 @@ jobs:
         uses: github/codeql-action/upload-sarif@38112626f97ac1fd7acf3df7ebca51f4677c1b38
         with:
           sarif_file: "./megalinter-reports/megalinter-report.sarif"
+      
+      - name: Slack message set up
+        if: ${{ !cancelled() && github.event_name == 'schedule' && github.repository_owner == 'ministryofjustice' }}
+        id: slack-check
+        env:
+          SLACK_CHANNEL_ID: ${{ secrets.SLACK_CHANNEL_ID }}
+        run: |
+          MARKDOWN_SUMMARY_FILE='./megalinter-reports/megalinter-report.md'
+          if [ ! -z "$SLACK_CHANNEL_ID" ]; then
+            echo "Slack Channel ID found"
+            echo "slack_channel_id_exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Slack Channel ID not found. Skipping posting to Slack."
+            echo "slack_channel_id_exists=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -f "$MARKDOWN_SUMMARY_FILE"]; then
+            echo "Markdown file exists. Preparing for Slack."
+            echo "markdown_file_exists=true" >> "$GITHUB_OUTPUT"
+            echo "mega_linter_output=$(cat MARKDOWN_SUMMARY_FILE)" >> "$GITHUB_OUTPUT"
+          else
+            echo "Markdown file doesn't exist. Skipping posting to Slack."
+            echo "markdown_file_exists=false" >> "$GITHUB_OUTPUT"
+          fi
+      
+      - name: Post to Slack
+        if: ${{ !cancelled() && github.event_name == 'schedule' && github.repository_owner == 'ministryofjustice' && steps.slack-check.outputs.slack_channel_id_exists == 'true' && steps.slack-check.outputs.markdown_file_exists == 'true'}}
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
+        env:
+          SLACK_CHANNEL_ID: ${{ secrets.SLACK_CHANNEL_ID }}
+        with:
+          webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
+          webhook-type: incoming-webhook
+          payload: |
+            text: "LAA MegaLinter results for repo: ${{ github.repository }}"
+            blocks:
+              - type: "section"
+                text:
+                  type: "markdown"
+                  text: ${{ steps.slack-check.outputs.mega_linter_output }}
+                accessory:
+                  type: "button"
+                  text:
+                    type: "plain_text"
+                    text: "Run id #${{ github.run_id }}"
+                  value: "run_link_button"
+                  url: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+
+      # Leaves a single comment on the PR explaining how to request fixes, creating the label if needed
+      - name: Comment how to apply fixes
+        if: ${{ !cancelled() && github.event.repository.visibility != 'public' && github.event.action != 'labeled' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.pull_request.number;
+            const label = 'apply-mega-linter-fixes';
+            const marker = '<!-- laa-megalinter-apply-fixes -->';
+
+            try {
+              await github.rest.issues.getLabel({ owner, repo, name: label });
+            } catch (error) {
+              if (error.status !== 404) throw error;
+              await github.rest.issues.createLabel({
+                owner,
+                repo,
+                name: label,
+                color: 'FD80CD',
+                description: 'Ask MegaLinter to open a Pull Request with automatic fixes',
+              });
+            }
+
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            if (comments.some((comment) => comment.body.startsWith(marker))) return;
+
+            await github.rest.issues.createComment({
+              owner,
+              repo,
+              issue_number,
+              body: `${marker}\nMegaLinter is able to fix issues automatically. Add the \`${label}\` label to this pull request and if any are available, a pull request targeting this branch will be opened.`,
+            });
 
       # Automatic code fixing
       - name: Create Pull Request with applied fixes
         id: pr-fixes
-        if: ${{ !cancelled() && github.event_name == 'schedule' }}
+        if: ${{ !cancelled() && ((github.event_name == 'schedule' && github.event.repository.visibility != 'public' ) || (github.event.action == 'labeled' && github.event.label.name == 'apply-mega-linter-fixes') || github.event_name == 'workflow_dispatch' && inputs.pr_fixes_apply) }}
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          base: ${{ github.event.repository.default_branch }}
+          base: ${{ github.event.action == 'labeled' && github.head_ref || github.event_name == 'workflow_dispatch' && github.ref_name || github.event.repository.default_branch }}
           commit-message: "[LAA MegaLinter] Apply automatic fixes"
           title: "[LAA MegaLinter] Apply automatic fixes"
           labels: laa-megalinter
       - name: Create PR output
-        if: ${{ !cancelled() && github.event_name == 'schedule' && steps.pr-fixes.outputs.pull-request-number != '' }}
+        if: ${{ !cancelled() && steps.pr-fixes.outputs.pull-request-number != '' }}
         env:
           PULL_REQUEST_NUMBER: ${{ steps.pr-fixes.outputs.pull-request-number }}
           PULL_REQUEST_URL: ${{ steps.pr-fixes.outputs.pull-request-url }}
         run: |
           echo "Pull request created: #${PULL_REQUEST_NUMBER} - ${PULL_REQUEST_URL}"
+
+      - name: Remove apply-mega-linter-fixes label
+        if: ${{ !cancelled() && github.event.action == 'labeled' }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.issues.removeLabel({
+              ...context.repo,
+              issue_number: context.payload.pull_request.number,
+              name: 'apply-mega-linter-fixes',
+            });
