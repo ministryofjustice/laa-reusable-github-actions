@@ -123,7 +123,7 @@ jobs:
           fi
       
       - name: Post to Slack
-        if: ${{ !cancelled() && github.event_name == 'schedule' && github.repository_owner == 'ministryofjustice' && steps.slack-check.outputs.slack_channel_id_exists == 'true' && steps.slack-check.outputs.markdown_file_exists == 'true'}}
+        if: ${{ !cancelled() && github.event_name == 'schedule' && github.repository_owner == 'ministryofjustice' && steps.slack-check.outputs.slack_channel_id_exists == 'true' && steps.slack-check.outputs.markdown_file_exists == 'true' }}
         uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         env:
           SLACK_CHANNEL_ID: ${{ secrets.SLACK_CHANNEL_ID }}
@@ -183,7 +183,7 @@ jobs:
       # Automatic code fixing
       - name: Create Pull Request with applied fixes
         id: pr-fixes
-        if: ${{ !cancelled() && ((github.event_name == 'schedule' && github.event.repository.visibility != 'public' ) || (github.event.action == 'labeled' && github.event.label.name == 'apply-mega-linter-fixes') || github.event_name == 'workflow_dispatch' && inputs.pr_fixes_apply) }}
+        if: ${{ !cancelled() && github.event.repository.visibility != 'public' && (github.event_name == 'schedule' || (github.event.action == 'labeled' && github.event.label.name == 'apply-mega-linter-fixes') || github.event_name == 'workflow_dispatch' && inputs.pr_fixes_apply) }}
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
