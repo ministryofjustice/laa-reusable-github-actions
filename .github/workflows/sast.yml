@@ -290,6 +290,12 @@ jobs:
             if [ -f "$sarif" ]; then
               sed -i 's/"security-severity": "null"/"security-severity": "0"/g' "$sarif"
               sed -i 's/"security-severity": "undefined"/"security-severity": "0"/g' "$sarif"
+              # When Snyk has no upgrade to suggest it writes a boolean `false` as the fix text, which GitHub
+              # rejects as invalid SARIF. Drop only those fixes. All findings are kept.
+              jq '(.runs[]?.results[]? | select(has("fixes"))) |= (
+                    .fixes |= map(select(all(.artifactChanges[]?.replacements[]?; (.insertedContent.text | type) == "string")))
+                    | if (.fixes | length) == 0 then del(.fixes) else . end)' "$sarif" > "$sarif.tmp"
+              mv "$sarif.tmp" "$sarif"
             fi
           done
 
