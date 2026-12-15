@@ -181,16 +181,45 @@ jobs:
             });
 
       # Automatic code fixing
+      - name: Prepare MegaLinter fixes
+        id: prepare-fixes
+        if: ${{ !cancelled() && github.event.repository.visibility != 'public' && (github.event_name == 'schedule' || (github.event.action == 'labeled' && github.event.label.name == 'apply-mega-linter-fixes') || github.event_name == 'workflow_dispatch' && inputs.pr_fixes_apply) }}
+        shell: bash
+        run: |
+          source_dir="./megalinter-reports/updated_sources"
+          if [ ! -d "$source_dir" ]; then
+            echo "No updated sources found. Skipping creating the automatic fixes pull request."
+            exit 0
+          fi
+
+          # MegaLinter runs as root in Docker and may have created root-owned files.
+          sudo chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE"
+
+          first_file=$(find "$source_dir" -type f -print -quit)
+          if [ -z "$first_file" ]; then
+            echo "Updated sources directory is empty. Skipping creating the automatic fixes pull request."
+            exit 0
+          fi
+
+          cp -R -- "$source_dir/." "$GITHUB_WORKSPACE/"
+          echo 'has_fixes=true' >> "$GITHUB_OUTPUT"
+
       - name: Create Pull Request with applied fixes
         id: pr-fixes
-        if: ${{ !cancelled() && github.event.repository.visibility != 'public' && (github.event_name == 'schedule' || (github.event.action == 'labeled' && github.event.label.name == 'apply-mega-linter-fixes') || github.event_name == 'workflow_dispatch' && inputs.pr_fixes_apply) }}
+        if: ${{ !cancelled() && steps.prepare-fixes.outputs.has_fixes == 'true' }}
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+          add-paths: |
+            .
+            :!./megalinter-reports/
           base: ${{ github.event.action == 'labeled' && github.head_ref || github.event_name == 'workflow_dispatch' && github.ref_name || github.event.repository.default_branch }}
           commit-message: "[LAA MegaLinter] Apply automatic fixes"
           title: "[LAA MegaLinter] Apply automatic fixes"
           labels: laa-megalinter
+          sign-commits: true
+          body: Automated fixes from LAA MegaLinter
+          branch: mega-linter-fix/run-${{ github.run_id }}
       - name: Create PR output
         if: ${{ !cancelled() && steps.pr-fixes.outputs.pull-request-number != '' }}
         env:
