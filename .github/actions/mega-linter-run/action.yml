@@ -1,3 +1,4 @@
+---
 name: Run MegaLinter
 description: Runs the MegaLinter workflow with LAA's configuration
 
