@@ -10,6 +10,8 @@ This is a beta function from Github and may be changed/break at very short notic
 
 When raising a Pull Request against this repository, you will need an approval from laa-sre-admin and at least one additional reviewer
 
+To request a review, post the PR link in #ask-laa-sre
+
 ## Currently available workflows
 
 See dedicated READMEs where available
@@ -24,6 +26,7 @@ See dedicated READMEs where available
 - [Build and Push Image (Modernisation Platform)](docs/README-mp-build-push.md)
 - [Deploy via Helm (Cloud Platform). For use with a dedicated generic-service helm chart](docs/README-cp-deploy.md)
 - [Build, Push and Deploy via Helm (Cloud Platform). For use with a dedicated generic-service helm chart](docs/README-cp-build-push-deploy.md)
+- [Compute snapshot version](docs/README-compute-version.md#compute-snapshot-version-workflow) (`{major}.{minor}.{patch}-{short-sha}-SNAPSHOT`, e.g. for pull request image tags)
 
 ## Invoking a workflow
 
@@ -48,12 +51,15 @@ workflow on your remote repo by calling `ministryofjustice/laa-reusable-github-a
 
 - authenticate_to_cluster (k8s auth)
 - build-and-push / build_and_push_with_cache (Docker build and push to a registry)
+- [compute-version](docs/README-compute-version.md) (next semver from the last `v*` Release Tag and Conventional Commits)
 - ecr-auth (bundled AWS and ECR auth)
+- [get-laa-ips](docs/README-get-laa-ips.md) (tag-filtered LAA IP allowlist from `laa-ip-allowlist` via Octo STS, escaped for a `helm --set` ingress annotation; requires `id-token: write`; fails if empty)
 - helm-deploy (helm upgrade, for use with a dedicated generic-service helm chart)
 - helm-kube-score (kube-score via helm templating)
 - image-scan (trivy)
 - python-linting-and-formatting
 - secret-detection (trufflehog)
+- [slack-notify](docs/README-slack-notify.md) (colour-coded success / warning / danger message to a Slack webhook; skips when no webhook is set)
 - snyk-auth (Snyk OAuth token exchange, used by the `sast.yml` and `snyk-sca-scan.yml` workflows)
 
 ## Invoking an action

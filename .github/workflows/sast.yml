@@ -261,6 +261,28 @@ jobs:
             --severity-threshold=${MINIMUM_THRESHOLD} \
             --sarif-file-output=sarif/snyk-code.sarif
 
+      # Snyk writes one SARIF run per application project it finds in a container image (for example one
+      # per jar in a Maven cache), and GitHub Code Scanning rejects files with more than 20 runs.
+      # Only files over the limit are changed: their runs are merged into a single run so the upload succeeds.
+      - name: Merge SARIF runs
+        if: always()
+        run: |
+          max_runs=20
+          for sarif in sarif/*.sarif; do
+            [ -f "$sarif" ] || continue
+            runs=$(jq '.runs | length' "$sarif")
+            if [ "$runs" -gt "$max_runs" ]; then
+              echo "::warning title=SARIF runs consolidated::${sarif} has ${runs} runs, over GitHub's limit of ${max_runs} per file. Consolidating them into one run (results kept, rules de-duplicated by id)."
+              jq '. as $doc
+                | .runs = [
+                    ($doc.runs[0]
+                      | .results = [ $doc.runs[] | .results[]? ]
+                      | .tool.driver.rules = ([ $doc.runs[] | .tool.driver.rules[]? ] | unique_by(.id)))
+                  ]' "$sarif" > "$sarif.merged"
+              mv "$sarif.merged" "$sarif"
+            fi
+          done
+
       - name: Sanitise SARIF files
         if: always()
         run: |
@@ -268,11 +290,17 @@ jobs:
             if [ -f "$sarif" ]; then
               sed -i 's/"security-severity": "null"/"security-severity": "0"/g' "$sarif"
               sed -i 's/"security-severity": "undefined"/"security-severity": "0"/g' "$sarif"
+              # When Snyk has no upgrade to suggest it writes a boolean `false` as the fix text, which GitHub
+              # rejects as invalid SARIF. Drop only those fixes. All findings are kept.
+              jq '(.runs[]?.results[]? | select(has("fixes"))) |= (
+                    .fixes |= map(select(all(.artifactChanges[]?.replacements[]?; (.insertedContent.text | type) == "string")))
+                    | if (.fixes | length) == 0 then del(.fixes) else . end)' "$sarif" > "$sarif.tmp"
+              mv "$sarif.tmp" "$sarif"
             fi
           done
 
       - name: Upload SARIF files
         if: always() && hashFiles('sarif/*.sarif') != ''
-        uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
         with:
           sarif_file: "sarif"

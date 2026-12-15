@@ -1,0 +1,56 @@
+name: Compute snapshot version
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: >
+          Git ref to compute the version for. Defaults to the triggering ref. On pull requests,
+          pass github.event.pull_request.head.sha so the short SHA matches the PR head rather
+          than the temporary merge commit.
+        required: false
+        type: string
+        default: ''
+    outputs:
+      snapshot_version:
+        description: "Snapshot version in {major}.{minor}.{patch}-{short-sha}-SNAPSHOT format."
+        value: ${{ jobs.compute-snapshot-version.outputs.snapshot_version }}
+
+permissions:
+  contents: read
+
+jobs:
+  compute-snapshot-version:
+    runs-on: ubuntu-latest
+    outputs:
+      snapshot_version: ${{ steps.version.outputs.snapshot_version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Compute version
+        id: compute
+        uses: ministryofjustice/laa-reusable-github-actions/.github/actions/compute-version@main
+
+      - name: Compute snapshot version
+        id: version
+        shell: bash
+        env:
+          BUMP_TYPE: ${{ steps.compute.outputs.bump_type }}
+          MAJOR:     ${{ steps.compute.outputs.major }}
+          MINOR:     ${{ steps.compute.outputs.minor }}
+          PATCH:     ${{ steps.compute.outputs.patch }}
+        run: |
+          set -eu
+          BUMP="${BUMP_TYPE:-none}"
+          M="${MAJOR:-0}"; N="${MINOR:-0}"; P="${PATCH:-0}"
+          if [[ "$BUMP" == "none" ]]; then
+            P=$((P+1))
+          fi
+          HASH=$(git rev-parse --short HEAD)
+          VERSION="${M}.${N}.${P}-${HASH}-SNAPSHOT"
+          echo "snapshot_version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Computed snapshot version: ${VERSION}"
