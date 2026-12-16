@@ -28,11 +28,6 @@ on:
         description: "Open a pull request if MegaLinter can automatically fix issues?"
         type: boolean
         required: false
-    secrets:
-      SLACK_CHANNEL_ID:
-        required: false
-      SLACK_WEBHOOK_URL:
-        required: false
 
 permissions: {}
 
@@ -71,22 +66,11 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: MegaLinter - Public repository
-        id: ml-public
-        if: ${{ github.event.repository.visibility == 'public' }}
-        uses: ministryofjustice/laa-reusable-github-actions/.github/actions/mega-linter-run@9075da3145ab1e9e497df79d1afa7ae283ba9916
+      - name: MegaLinter run
+        id: ml-run
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-        env:
-          GITHUB_COMMENT_REPORTER: false
-          # CONSOLE_REPORTER: false # Potentially could be used to hide results from console output too
-
-      - name: MegaLinter - Private/Internal repository
-        id: ml-private
-        if: ${{ github.event.repository.visibility != 'public' }}
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-        uses: ministryofjustice/laa-reusable-github-actions/.github/actions/mega-linter-run@9075da3145ab1e9e497df79d1afa7ae283ba9916
+        uses: $/.github/actions/mega-linter-run
 
         # To use custom environment variables for MegaLinter, add .mega-linter.yml to the root of your repository
         # Note: This does not override environment variables established in this workflow
@@ -97,7 +81,7 @@ jobs:
 
       - name: Archive MegaLinter artifacts
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: MegaLinter reports
           include-hidden-files: "true"
@@ -124,62 +108,12 @@ jobs:
 
       - name: SARIF upload to GitHub Security tab
         if: ${{ !cancelled() && steps.sarif-check.outputs.has_results == 'true' }}
-        uses: github/codeql-action/upload-sarif@38112626f97ac1fd7acf3df7ebca51f4677c1b38
+        uses: github/codeql-action/upload-sarif@85fbd84f16fa50e45d9220231f4d97196476e3bf # v2.27.7
         with:
           sarif_file: "./megalinter-reports/megalinter-report.sarif"
 
-      # - name: Slack message set up
-      #   if: ${{ !cancelled() && github.event_name == 'schedule' && github.repository_owner == 'ministryofjustice' }}
-      #   id: slack-check
-      #   env:
-      #     SLACK_CHANNEL_ID: ${{ secrets.SLACK_CHANNEL_ID }}
-      #   run: |
-      #     MARKDOWN_SUMMARY_FILE='./megalinter-reports/megalinter-report.md'
-      #     if [ ! -z "$SLACK_CHANNEL_ID" ]; then
-      #       echo "Slack Channel ID found"
-      #       echo "slack_channel_id_exists=true" >> "$GITHUB_OUTPUT"
-      #     else
-      #       echo "Slack Channel ID not found. Skipping posting to Slack."
-      #       echo "slack_channel_id_exists=false" >> "$GITHUB_OUTPUT"
-      #     fi
-      #     if [ -f "$MARKDOWN_SUMMARY_FILE" ]; then
-      #       echo "Markdown file exists. Preparing for Slack."
-      #       echo "markdown_file_exists=true" >> "$GITHUB_OUTPUT"
-      #       {
-      #         echo 'mega_linter_output<<MEGALINTER_MARKDOWN_EOF'
-      #         cat "$MARKDOWN_SUMMARY_FILE"
-      #         echo 'MEGALINTER_MARKDOWN_EOF'
-      #       } >> "$GITHUB_OUTPUT"
-      #     else
-      #       echo "Markdown file doesn't exist. Skipping posting to Slack."
-      #       echo "markdown_file_exists=false" >> "$GITHUB_OUTPUT"
-      #     fi
-
-      # - name: Post to Slack
-      #   if: ${{ !cancelled() && github.event_name == 'schedule' && github.repository_owner == 'ministryofjustice' && steps.slack-check.outputs.slack_channel_id_exists == 'true' && steps.slack-check.outputs.markdown_file_exists == 'true' }}
-      #   uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
-      #   env:
-      #     SLACK_CHANNEL_ID: ${{ secrets.SLACK_CHANNEL_ID }}
-      #   with:
-      #     webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
-      #     webhook-type: incoming-webhook
-      #     payload: |
-      #       text: "LAA MegaLinter results for repo: ${{ github.repository }}"
-      #       blocks:
-      #         - type: "section"
-      #           text:
-      #             type: "markdown"
-      #             text: ${{ steps.slack-check.outputs.mega_linter_output }}
-      #           accessory:
-      #             type: "button"
-      #             text:
-      #               type: "plain_text"
-      #               text: "Run id #${{ github.run_id }}"
-      #             value: "run_link_button"
-      #             url: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-
       - name: Comment how to apply fixes
-        if: ${{ !cancelled() && github.event.repository.visibility != 'public' && github.event.action != 'labeled' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+        if: ${{ !cancelled() && github.event.action != 'labeled' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
@@ -187,19 +121,6 @@ jobs:
             const issue_number = context.payload.pull_request.number;
             const label = 'apply-mega-linter-fixes';
             const marker = '<!-- laa-megalinter-apply-fixes -->';
-
-            try {
-              await github.rest.issues.getLabel({ owner, repo, name: label });
-            } catch (error) {
-              if (error.status !== 404) throw error;
-              await github.rest.issues.createLabel({
-                owner,
-                repo,
-                name: label,
-                color: 'FD80CD',
-                description: 'Ask MegaLinter to open a Pull Request with automatic fixes',
-              });
-            }
 
             const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
             if (comments.some((comment) => comment.body.startsWith(marker))) return;
@@ -212,7 +133,7 @@ jobs:
             });
 
       - name: Create MegaLinter fixes label
-        if: ${{ !cancelled() && github.event.repository.visibility != 'public' && (github.event_name == 'schedule' || (github.event.action == 'labeled' && github.event.label.name == 'apply-mega-linter-fixes') || github.event_name == 'workflow_dispatch' && inputs.pr_fixes_apply) }}
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event.action == 'labeled' && github.event.label.name == 'apply-mega-linter-fixes') || github.event_name == 'workflow_dispatch' && inputs.pr_fixes_apply) }}
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
@@ -234,7 +155,7 @@ jobs:
 
       - name: Prepare MegaLinter fixes
         id: prepare-fixes
-        if: ${{ !cancelled() && github.event.repository.visibility != 'public' && (github.event_name == 'schedule' || (github.event.action == 'labeled' && github.event.label.name == 'apply-mega-linter-fixes') || github.event_name == 'workflow_dispatch' && inputs.pr_fixes_apply) }}
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event.action == 'labeled' && github.event.label.name == 'apply-mega-linter-fixes') || github.event_name == 'workflow_dispatch' && inputs.pr_fixes_apply) }}
         shell: bash
         run: |
           source_dir="./megalinter-reports/updated_sources"
@@ -258,7 +179,7 @@ jobs:
       - name: Create Pull Request with applied fixes
         id: pr-fixes
         if: ${{ !cancelled() && steps.prepare-fixes.outputs.has_fixes == 'true' }}
-        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           add-paths: |
