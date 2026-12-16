@@ -2,7 +2,7 @@
 
 Build and push and Image to the Cloud Platform and then deploy it using using the laa-generic-service Helm Chart (WIP)
 
-## Required Repo Environment Variables/Secrets:
+## Required Repo Environment Variables/Secrets
 
 ### Variables
 

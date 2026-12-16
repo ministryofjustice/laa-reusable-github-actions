@@ -13,7 +13,7 @@ minimum required permissions.
 Below is a table of each of the permissions required and why they're required:
 
 | Name | Permission | Reason |
-|---|---|---|
+| --- | --- | --- |
 | `id-token` | `write` | Allows the workflow to request an OIDC token from GitHub, which is exchanged for temporary AWS credentials when assuming the ECR IAM role. |
 | `contents` | `read` | Allows `actions/checkout` to clone the repository. |
 | `security-events` | `write` | Allows `codeql-action/upload-sarif` to publish scan results to the GitHub Security tab. |
@@ -33,7 +33,7 @@ jobs:
       SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
 ```
 
-See [below](#Secrets) for when to use which kind of authentication.
+See [below](#secrets) for when to use which kind of authentication.
 
 ## Inputs
 
@@ -46,7 +46,7 @@ Any inputs not set will just use the default value, so no need to
 change anything you don't need to.
 
 | Name | Required | Default | Description |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `image_uri` | No | — | URI of the container image to scan. The workflow does not build the image; it must already exist. If omitted, the action won't do container scanning. |
 | `dockerfile_path` | No | `Dockerfile` | Path to the Dockerfile used by Snyk for context during container scanning. Relative to the top-level of the repository so unless you have a monorepo this is probably fine to leave |
 | `iac_path` | No | `""` | Path to Helm/IaC files. Leave unset to skip Infrastructure as Code scanning. |
@@ -72,7 +72,7 @@ service account token in that it'll generate short-lived tokens, so
 this would be the preferred way to manage tokens.
 
 | Name | Description |
-|---|---|
+| --- | --- |
 | `SNYK_CLIENT_ID` | Snyk OAuth client ID |
 | `SNYK_CLIENT_SECRET` | Snyk OAuth client secret |
 

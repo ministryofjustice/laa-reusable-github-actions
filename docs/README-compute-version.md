@@ -29,7 +29,7 @@ The fallbacks in steps 2 and 3 can be removed once every repository has at least
 The first matching rule wins:
 
 | Commits since the previous tag | Bump Type |
-|---|---|
+| --- | --- |
 | `bump` input is set | that value |
 | A subject such as `feat!:` or `fix(api)!:` | `major` |
 | A body containing `BREAKING CHANGE:` | `major` |
@@ -63,7 +63,7 @@ Because `patch` is the default, every merge to `main` produces a release. Set `b
 ### Outputs
 
 | Name | Description |
-|---|---|
+| --- | --- |
 | `prev_tag` | The last Release Tag found, for example `v1.2.3`. `v0.0.0` if there is none. |
 | `bump_type` | `major`, `minor`, `patch` or `none`. |
 | `major` | Major part of the next version. When `bump_type` is `none`, this is the current version's major part. |

@@ -3,7 +3,7 @@
 Posts a colour-coded message to a Slack incoming webhook in a standard format. It is a thin wrapper around [`slackapi/slack-github-action`](https://github.com/slackapi/slack-github-action), which does the sending, retries and error handling.
 
 | Tier | Colour | Use for |
-|---|---|---|
+| --- | --- | --- |
 | ✅ `success` | Green | Something finished as intended: deploy done, tests passed |
 | ⚠️ `warning` | Yellow | Degraded, or needs a look within a working day |
 | 🚨 `danger` | Red | Broken, insecure or affecting users |
@@ -32,7 +32,7 @@ The message shows the tier emoji and title in bold, then the body. A footer link
 ## Inputs
 
 | Name | Required | Default | Description |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `webhook_url` | No | `""` | Slack incoming webhook URL, passed from a secret. When empty, the action skips. |
 | `tier` | Yes | | `success`, `warning` or `danger`, or a `job.status` value. |
 | `title` | Yes | | One-line summary. |
@@ -44,7 +44,7 @@ The message shows the tier emoji and title in bold, then the body. A footer link
 For `warning` and `danger`, add the places someone would look first to `message`:
 
 | Alert | Links worth adding |
-|---|---|
+| --- | --- |
 | Deploy failed | Grafana dashboard for the namespace, the compare view since the last release |
 | Regression or other test run failed | Test report (job summary or artifact) |
 | Snyk scan failed | Code scanning alerts: `${{ github.server_url }}/${{ github.repository }}/security/code-scanning` |

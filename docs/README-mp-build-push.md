@@ -2,7 +2,7 @@
 
 Build and push an image to the Modernisation Platform
 
-## Required Repo Environment Variables/Secrets:
+## Required Repo Environment Variables/Secrets
 
 ### Variables
 
