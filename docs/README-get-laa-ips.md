@@ -84,14 +84,14 @@ Track the latest allowlist, so CIDR changes reach your service at deploy time:
 ## Inputs
 
 | Name | Required | Default | Description |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `groups` | No | `external staff;external github-actions` | Tag groups, separated by semicolons or newlines. Tags within a group are space-separated and must all match (AND). A CIDR is included if it matches any group (OR). Tags may only contain letters, digits, hyphens and underscores. The default matches the legacy `cidrs.txt`. |
 | `allowlist-ref` | No | `b7308bd` (7 December 2026) | Branch, tag or commit SHA of `laa-ip-allowlist` to read. The pinned default is updated with releases of this action. Set `main` to pick up CIDR changes at deploy time. |
 
 ## Outputs
 
 | Name | Description |
-|---|---|
+| --- | --- |
 | `laa-ips` | Comma-separated CIDRs with commas escaped (`\,`) for `helm --set`. |
 | `allowlist` | Comma-separated CIDRs, unescaped. |
 
@@ -105,7 +105,7 @@ truth. To list the current tags, run `python3 filter_cidrs.py --list-tags` in th
 writing, the useful external groups are:
 
 | Group | Networks |
-|---|---|
+| --- | --- |
 | `external staff` | MOJ official egress, Global Protect VPN and Prisma Access egress for staff devices |
 | `external github-actions` | Dedicated egress IP for the GitHub-hosted octo-production runner |
 | `external cp` | Cloud Platform NAT gateways |

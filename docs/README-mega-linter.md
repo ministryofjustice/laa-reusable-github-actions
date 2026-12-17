@@ -50,7 +50,7 @@ jobs:
 This allows the project to:
 
 * Run automatically whenver you open a pull request to your main branch and post the results of a run to that PR
-    * Additionally, if you add the `apply-mega-linter-fixes` label to your run, it'll open a separate PR to your branch with any fixes if it finds any
+  * Additionally, if you add the `apply-mega-linter-fixes` label to your run, it'll open a separate PR to your branch with any fixes if it finds any
 * Run on a schedule to check your default branch once a month for any issues and open a PR with fixes
 * Allow for you to run MegaLinter manually on any branch you choose, also allowing for you to get a PR with fixes
 

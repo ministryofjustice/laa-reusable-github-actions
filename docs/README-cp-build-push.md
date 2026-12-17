@@ -2,7 +2,7 @@
 
 Build and push an image to the Cloud Platform, then run [sast workflow](./README-sast.md) and image vulnerability scanning via Snyk.
 
-## Required Repo Environment Variables/Secrets:
+## Required Repo Environment Variables/Secrets
 
 ### Variables
 
