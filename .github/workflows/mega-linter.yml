@@ -190,7 +190,9 @@ jobs:
           title: "[LAA MegaLinter] Apply automatic fixes"
           labels: laa-megalinter
           sign-commits: true
-          body: Automated fixes from LAA MegaLinter
+          body: |
+            Automated fixes from LAA MegaLinter
+            ${{ github.event.pull_request.number && format('Referencing PR: #{0}, built from run: {1}', github.event.pull_request.number, github.run_id) || 'Built from run: ${{ github.run_id }}' }}
           branch: mega-linter-fix/run-${{ github.run_id }}
       - name: Create PR output
         if: ${{ !cancelled() && steps.pr-fixes.outputs.pull-request-number != '' }}

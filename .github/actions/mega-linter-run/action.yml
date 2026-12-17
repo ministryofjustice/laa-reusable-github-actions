@@ -19,6 +19,7 @@ runs:
         docker run --rm \
           -v /var/run/docker.sock:/var/run/docker.sock:rw \
           -v "$(pwd):/tmp/lint:rw" \
+          -v "${{ github.action_path }}/.yamllint.yaml:/opt/laa/.yamllint.yml:ro" \
           -v "${GITHUB_STEP_SUMMARY}:${GITHUB_STEP_SUMMARY}:rw" \
           -v "${GITHUB_EVENT_PATH}:${GITHUB_EVENT_PATH}:ro" \
           --env-file "${{ github.action_path }}/mega-linter.env" \
