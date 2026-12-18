@@ -16,13 +16,18 @@ runs:
       env:
         GITHUB_TOKEN: ${{ inputs.github-token }}
       run: |
+        if [ ! -f "${{ github.action_path }}/${MEGALINTER_ENV_FILE:-}" ]; then
+          echo "MegaLinter env file missing or not found" >&2
+          exit 1
+        fi
+
         docker run --rm \
           -v /var/run/docker.sock:/var/run/docker.sock:rw \
           -v "$(pwd):/tmp/lint:rw" \
-          -v "${{ github.action_path }}/.yamllint.yaml:/opt/laa/.yamllint.yml:ro" \
           -v "${GITHUB_STEP_SUMMARY}:${GITHUB_STEP_SUMMARY}:rw" \
           -v "${GITHUB_EVENT_PATH}:${GITHUB_EVENT_PATH}:ro" \
           --env-file "${{ github.action_path }}/mega-linter.env" \
+          --env-file "${{ github.action_path }}/${MEGALINTER_ENV_FILE}" \
           -e GITHUB_TOKEN -e GITHUB_COMMENT_REPORTER \
           -e GITHUB_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_SHA -e GITHUB_REF \
           -e GITHUB_REF_NAME -e GITHUB_EVENT_NAME -e GITHUB_EVENT_PATH \

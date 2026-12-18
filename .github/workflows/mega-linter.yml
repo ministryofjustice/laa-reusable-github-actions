@@ -4,6 +4,8 @@
 
 name: LAA MegaLinter
 
+description: Linting and code scanning service for repositories
+
 on:
   pull_request:
     types:
@@ -55,8 +57,17 @@ jobs:
       - name: Free up disk space
         shell: bash
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
-          sudo docker image prune --all --force
+          df -h /
+          time sudo rm -rf /usr/share/dotnet
+          time sudo rm -rf /usr/local/lib/android
+          time sudo rm -rf /opt/ghc
+          df -h /
+          time sudo docker image prune --all --force
+          df -h /
+          time sudo docker volume prune --all --force
+          df -h /
+          time sudo apt -y autoremove --purge && sudo apt -y clean 
+          df -h /
 
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -68,6 +79,8 @@ jobs:
 
       - name: MegaLinter run
         id: ml-run
+        env:
+          MEGALINTER_ENV_FILE: mega-linter-run.env
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
         uses: $/.github/actions/mega-linter-run
@@ -78,6 +91,15 @@ jobs:
         # You can do this using: VALIDATE_ALL_CODEBASE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         # You can find a sample file here: /.github/workflows/mega-linter/.mega-linter.yml
         # Documentation: https://megalinter.io/configuration
+
+      # Separately generating the SARIF output as to not ovewrite the formatted text output
+      - name: MegaLinter SARIF generatior
+        id: ml-sarif
+        env:
+          MEGALINTER_ENV_FILE: mega-linter-sarif-generator.env
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+        uses: $/.github/actions/mega-linter-run
 
       - name: Archive MegaLinter artifacts
         if: ${{ !cancelled() }}

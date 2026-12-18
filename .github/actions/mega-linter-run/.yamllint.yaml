@@ -1,4 +1,0 @@
-extends: default
-
-rules:
-  document-start: disable  # Disables error relating to `---` at the start of a document
