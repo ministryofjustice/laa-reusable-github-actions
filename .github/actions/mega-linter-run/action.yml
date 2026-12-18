@@ -1,0 +1,37 @@
+---
+name: Run MegaLinter
+description: Runs the MegaLinter workflow with LAA's configuration
+
+inputs:
+  github-token:
+    description: Used to authenticate MegaLinter (pass secrets.GITHUB_TOKEN)
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: MegaLinter
+      shell: bash
+      id: ml-run
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: |
+        if [ ! -f "${{ github.action_path }}/${MEGALINTER_ENV_FILE:-}" ]; then
+          echo "MegaLinter env file missing or not found" >&2
+          exit 1
+        fi
+
+        docker run --rm \
+          -v /var/run/docker.sock:/var/run/docker.sock:rw \
+          -v "$(pwd):/tmp/lint:rw" \
+          -v "${GITHUB_STEP_SUMMARY}:${GITHUB_STEP_SUMMARY}:rw" \
+          -v "${GITHUB_EVENT_PATH}:${GITHUB_EVENT_PATH}:ro" \
+          --env-file "${{ github.action_path }}/mega-linter.env" \
+          --env-file "${{ github.action_path }}/${MEGALINTER_ENV_FILE}" \
+          -e GITHUB_TOKEN -e GITHUB_COMMENT_REPORTER \
+          -e GITHUB_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_SHA -e GITHUB_REF \
+          -e GITHUB_REF_NAME -e GITHUB_EVENT_NAME -e GITHUB_EVENT_PATH \
+          -e GITHUB_RUN_ID -e GITHUB_SERVER_URL -e GITHUB_API_URL \
+          -e GITHUB_HEAD_REF -e GITHUB_BASE_REF -e GITHUB_WORKFLOW -e GITHUB_ACTOR \
+          -e GITHUB_STEP_SUMMARY \
+          ghcr.io/oxsecurity/megalinter@sha256:408913d5de428a7a8a82a6dc9693d54dd213c87b4feac997c9288803227a3820

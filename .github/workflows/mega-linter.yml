@@ -1,0 +1,228 @@
+---
+# More information on the MegaLinter workflow can be found on the LAA Developer Portal
+# https://developer-portal.laa.service.justice.gov.uk/docs/megalinter
+
+name: LAA MegaLinter
+
+description: Linting and code scanning service for repositories
+
+on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - labeled
+    branches:
+      - main
+  schedule:
+    - cron: "0 08 * * mon"
+      timezone: "Europe/London"
+  workflow_dispatch:
+    inputs:
+      pr_fixes_apply:
+        description: "Open a pull request if MegaLinter can automatically fix issues?"
+        type: boolean
+        required: false
+  workflow_call:
+    inputs:
+      pr_fixes_apply:
+        description: "Open a pull request if MegaLinter can automatically fix issues?"
+        type: boolean
+        required: false
+
+permissions: {}
+
+jobs:
+  megalinter:
+    name: MegaLinter
+    runs-on: ubuntu-latest
+
+    # Ensures that when the labels are added, this workflow only moves ahead when `apply-mega-linter-fixes` is selected
+    # This will also allow users with PRs open to also get automatic fixes
+    if: >-
+      ${{ github.event.action != 'labeled' || (
+      github.event.label.name == 'apply-mega-linter-fixes' &&
+      github.event.pull_request.head.repo.full_name == github.repository) }}
+
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+      security-events: write
+
+    steps:
+      # The full MegaLinter image is large and can run in to trouble downloading in the allotted space:
+      # https://docs.github.com/en/actions/how-tos/write-workflows/choose-where-workflows-run/choose-the-runner-for-a-job#choosing-github-hosted-runners
+      - name: Free up disk space
+        shell: bash
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc
+          sudo docker image prune --all --force
+
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Fixes are applied on top of the PR branch itself rather than the merge commit
+          ref: ${{ github.event.action == 'labeled' && github.head_ref || '' }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: MegaLinter run
+        id: ml-run
+        env:
+          MEGALINTER_ENV_FILE: mega-linter-run.env
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+        uses: $/.github/actions/mega-linter-run
+
+        # To use custom environment variables for MegaLinter, add .mega-linter.yml to the root of your repository
+        # Note: This does not override environment variables established in this workflow
+        # For example, you may only wish to run the linter on the diff between your branch and the default
+        # You can do this using: VALIDATE_ALL_CODEBASE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        # You can find a sample file here: /.github/workflows/mega-linter/.mega-linter.yml
+        # Documentation: https://megalinter.io/configuration
+
+      # Separately generating the SARIF output as to not ovewrite the formatted text output
+      - name: MegaLinter SARIF generatior
+        id: ml-sarif
+        if: ${{ !cancelled() }}
+        env:
+          MEGALINTER_ENV_FILE: mega-linter-sarif-generator.env
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+        uses: $/.github/actions/mega-linter-run
+
+      - name: Archive MegaLinter artifacts
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: MegaLinter reports
+          include-hidden-files: "true"
+          path: |
+            megalinter-reports
+            mega-linter.log
+
+      - name: SARIF file checker
+        shell: bash
+        id: sarif-check
+        if: ${{ !cancelled() }}
+        run: |
+          SARIF_FILE='./megalinter-reports/megalinter-report.sarif'
+          if [ ! -f "$SARIF_FILE" ]; then
+            echo "SARIF file not found, skipping upload."
+            echo "has_results=false" >> "$GITHUB_OUTPUT"
+          elif jq -e '[.runs[].results[]?] | length > 0' "$SARIF_FILE" > /dev/null; then
+            echo "SARIF file exists and contains data"
+            echo "has_results=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "SARIF file exists, but is empty. This is expected if no vulnerabilities have been found."
+            echo "has_results=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: SARIF upload to GitHub Security tab
+        if: ${{ !cancelled() && steps.sarif-check.outputs.has_results == 'true' }}
+        uses: github/codeql-action/upload-sarif@85fbd84f16fa50e45d9220231f4d97196476e3bf # v2.27.7
+        with:
+          sarif_file: "./megalinter-reports/megalinter-report.sarif"
+
+      - name: Comment how to apply fixes
+        if: ${{ !cancelled() && github.event.action != 'labeled' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.pull_request.number;
+            const label = 'apply-mega-linter-fixes';
+            const marker = '<!-- laa-megalinter-apply-fixes -->';
+
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            if (comments.some((comment) => comment.body.startsWith(marker))) return;
+
+            await github.rest.issues.createComment({
+              owner,
+              repo,
+              issue_number,
+              body: `${marker}\n> [!TIP]\n>MegaLinter is able to fix issues automatically. Add the \`${label}\` label to this pull request and if any are available, a pull request targeting this branch will be opened.`,
+            });
+
+      - name: Create MegaLinter fixes label
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event.action == 'labeled' && github.event.label.name == 'apply-mega-linter-fixes') || github.event_name == 'workflow_dispatch' && inputs.pr_fixes_apply) }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const label = 'laa-megalinter';
+
+            try {
+              await github.rest.issues.getLabel({ owner, repo, name: label });
+            } catch (error) {
+              if (error.status !== 404) throw error;
+              await github.rest.issues.createLabel({
+                owner,
+                repo,
+                name: label,
+                color: '3F11F7',
+                description: 'Actions completed by the LAA MegaLinter workflow',
+              });
+            }
+
+      - name: Prepare MegaLinter fixes
+        id: prepare-fixes
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event.action == 'labeled' && github.event.label.name == 'apply-mega-linter-fixes') || github.event_name == 'workflow_dispatch' && inputs.pr_fixes_apply) }}
+        shell: bash
+        run: |
+          source_dir="./megalinter-reports/updated_sources"
+          if [ ! -d "$source_dir" ]; then
+            echo "No updated sources found. Skipping creating the automatic fixes pull request."
+            exit 0
+          fi
+
+          # MegaLinter runs as root in Docker and may have created root-owned files.
+          sudo chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE"
+
+          first_file=$(find "$source_dir" -type f -print -quit)
+          if [ -z "$first_file" ]; then
+            echo "Updated sources directory is empty. Skipping creating the automatic fixes pull request."
+            exit 0
+          fi
+
+          cp -R -- "$source_dir/." "$GITHUB_WORKSPACE/"
+          echo 'has_fixes=true' >> "$GITHUB_OUTPUT"
+
+      - name: Create Pull Request with applied fixes
+        id: pr-fixes
+        if: ${{ !cancelled() && steps.prepare-fixes.outputs.has_fixes == 'true' }}
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          add-paths: |
+            .
+            :!./megalinter-reports/
+          base: ${{ github.event.action == 'labeled' && github.head_ref || github.event_name == 'workflow_dispatch' && github.ref_name || github.event.repository.default_branch }}
+          commit-message: "[LAA MegaLinter] Apply automatic fixes"
+          title: "[LAA MegaLinter] Apply automatic fixes"
+          labels: laa-megalinter
+          sign-commits: true
+          body: |
+            Automated fixes from LAA MegaLinter
+            ${{ github.event.pull_request.number && format('Referencing PR: #{0}, built from run: {1}', github.event.pull_request.number, github.run_id) || 'Built from run: ${{ github.run_id }}' }}
+          branch: mega-linter-fix/run-${{ github.run_id }}
+      - name: Create PR output
+        if: ${{ !cancelled() && steps.pr-fixes.outputs.pull-request-number != '' }}
+        env:
+          PULL_REQUEST_NUMBER: ${{ steps.pr-fixes.outputs.pull-request-number }}
+          PULL_REQUEST_URL: ${{ steps.pr-fixes.outputs.pull-request-url }}
+        run: |
+          echo "Pull request created: #${PULL_REQUEST_NUMBER} - ${PULL_REQUEST_URL}"
+
+      - name: Remove apply-mega-linter-fixes label
+        if: ${{ !cancelled() && github.event.action == 'labeled' }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.issues.removeLabel({
+              ...context.repo,
+              issue_number: context.payload.pull_request.number,
+              name: 'apply-mega-linter-fixes',
+            });
