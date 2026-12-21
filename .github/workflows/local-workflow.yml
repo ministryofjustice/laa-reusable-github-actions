@@ -68,6 +68,12 @@ jobs:
         with:
           groups: "external staff;external mp-live"
 
+      - name: Default groups with Pingdom
+        id: pingdom
+        uses: ./.github/actions/get-laa-ips
+        with:
+          include-pingdom: "true"
+
       - name: Invalid tag is rejected
         id: invalid
         continue-on-error: true
@@ -88,6 +94,7 @@ jobs:
           DEFAULT_IPS: ${{ steps.default.outputs.allowlist }}
           DEFAULT_ESCAPED: ${{ steps.default.outputs.laa-ips }}
           CUSTOM_IPS: ${{ steps.custom.outputs.allowlist }}
+          PINGDOM_IPS: ${{ steps.pingdom.outputs.allowlist }}
           INVALID_OUTCOME: ${{ steps.invalid.outcome }}
           INVALID_OUTPUT: ${{ steps.invalid.outputs.allowlist }}
         run: |
@@ -101,6 +108,12 @@ jobs:
           [ "${DEFAULT_ESCAPED}" = "${DEFAULT_IPS//,/\\,}" ] || { echo "::error::laa-ips is not the escaped allowlist"; exit 1; }
           [ -n "${CUSTOM_IPS}" ] || { echo "::error::Custom allowlist is empty"; exit 1; }
           [ "${CUSTOM_IPS}" != "${DEFAULT_IPS}" ] || { echo "::error::Custom groups were ignored"; exit 1; }
+          default_count=$(tr ',' '\n' <<< "${DEFAULT_IPS}" | wc -l)
+          pingdom_count=$(tr ',' '\n' <<< "${PINGDOM_IPS}" | wc -l)
+          [ "${pingdom_count}" -gt "${default_count}" ] || { echo "::error::Pingdom allowlist did not grow beyond the tag-only list"; exit 1; }
+          probes=$(curl -fsS --retry 3 --retry-all-errors --max-time 30 https://my.pingdom.com/probes/ipv4 | tr -d '\r ' | sed '/^$/d; s#$#/32#' | sort -u)
+          missing=$(comm -23 <(echo "${probes}") <(tr ',' '\n' <<< "${PINGDOM_IPS}" | sort -u))
+          [ -z "${missing}" ] || { echo "::error::Pingdom probe IPs missing from the allowlist: ${missing}"; exit 1; }
           [ "${INVALID_OUTCOME}" = "failure" ] || { echo "::error::Invalid tag was not rejected"; exit 1; }
           [ -z "${INVALID_OUTPUT}" ] || { echo "::error::Invalid tag produced an allowlist"; exit 1; }
           leftovers=$(find "${RUNNER_TEMP}" "${GITHUB_WORKSPACE}" -name 'laa-ips.*' -o -name 'laa-cidrs.yaml' -o -name 'filter_cidrs.py' | wc -l)

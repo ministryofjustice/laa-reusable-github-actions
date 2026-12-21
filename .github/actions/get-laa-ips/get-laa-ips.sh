@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Builds the LAA IP allowlist from tagged CIDRs in ministryofjustice/laa-ip-allowlist.
-# Inputs (environment): GH_TOKEN, GROUPS_INPUT, ALLOWLIST_REF, RUNNER_TEMP, GITHUB_OUTPUT.
+# Inputs (environment): GH_TOKEN, GROUPS_INPUT, ALLOWLIST_REF, INCLUDE_PINGDOM, RUNNER_TEMP, GITHUB_OUTPUT.
 # Outputs (GITHUB_OUTPUT): allowlist (comma-separated), laa-ips (commas escaped for helm --set).
 set -euo pipefail
 
 REPO="ministryofjustice/laa-ip-allowlist"
 PYYAML_VERSION="6.0.2"
+PINGDOM_PROBES_URL="https://my.pingdom.com/probes/ipv4"
 
 # Validate every input before fetching or running anything.
 # Newlines also separate groups, so a YAML block scalar works as well as semicolons.
@@ -35,6 +36,12 @@ if [ -z "${ALLOWLIST_REF:-}" ]; then
 fi
 if [[ ! "${ALLOWLIST_REF}" =~ ^[A-Za-z0-9._/-]+$ ]]; then
   echo "::error::Invalid allowlist-ref '${ALLOWLIST_REF:-}'. Use a branch, tag or commit SHA."
+  exit 1
+fi
+
+include_pingdom="${INCLUDE_PINGDOM-false}"
+if [[ "${include_pingdom}" != "true" && "${include_pingdom}" != "false" ]]; then
+  echo "::error::Invalid include-pingdom '${include_pingdom}'. Use 'true' or 'false'."
   exit 1
 fi
 
@@ -79,6 +86,35 @@ case "${filter_status}" in
     exit 1
     ;;
 esac
+
+# Pingdom publishes its probe IPs and changes them over time, so fetch them live. Fail rather than deploy without
+# them, because monitoring would then break unnoticed.
+if [ "${include_pingdom}" = "true" ]; then
+  if ! curl -fsS --retry 3 --retry-all-errors --connect-timeout 10 --max-time 30 \
+    -o "${work_dir}/pingdom.txt" "${PINGDOM_PROBES_URL}"; then
+    echo "::error::Failed to download the Pingdom probe list from ${PINGDOM_PROBES_URL}"
+    exit 1
+  fi
+  if ! grep -q '[^[:space:]]' "${work_dir}/pingdom.txt"; then
+    echo "::error::Pingdom probe list is empty (${PINGDOM_PROBES_URL})"
+    exit 1
+  fi
+  # Accept only bare IPv4 addresses, so a bad feed cannot widen the allowlist to a network such as 0.0.0.0/0.
+  "${work_dir}/venv/bin/python" - "${work_dir}/pingdom.txt" <<'PY' || exit 1
+import ipaddress, sys
+for line in open(sys.argv[1]):
+    entry = line.strip()
+    if not entry:
+        continue
+    try:
+        ipaddress.IPv4Address(entry)
+    except ValueError:
+        print(f"::error::Invalid Pingdom probe IP: {entry!r}. Expected a bare IPv4 address.")
+        sys.exit(1)
+PY
+  # Add a newline in case either list has no trailing newline.
+  { echo; cat "${work_dir}/pingdom.txt"; } >> "${work_dir}/cidrs.txt"
+fi
 
 # Validate every entry, normalise bare IPs to CIDRs and de-duplicate, keeping order.
 allowlist=$("${work_dir}/venv/bin/python" - "${work_dir}/cidrs.txt" <<'PY'

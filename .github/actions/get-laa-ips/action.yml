@@ -18,6 +18,13 @@ inputs:
       release of this action; set `main` to pick up CIDR changes at deploy time.
     required: false
     default: b7308bde7b36a34c6d83b66169e1fdb7234cdd4f # v1.1.0-7-gb7308bd, 2026-12-07
+  include-pingdom:
+    description: >-
+      Set to "true" to add Pingdom's published IPv4 probe IPs (roughly 150 /32s), fetched live from
+      https://my.pingdom.com/probes/ipv4. Fails if Pingdom is unreachable, or returns an empty list or anything other
+      than bare IPv4 addresses. IPv6 probes are not included. Any value other than "true" or "false" fails the step.
+    required: false
+    default: "false"
 
 outputs:
   laa-ips:
@@ -44,4 +51,5 @@ runs:
         GH_TOKEN: ${{ steps.octo_sts.outputs.token }}
         GROUPS_INPUT: ${{ inputs.groups }}
         ALLOWLIST_REF: ${{ inputs.allowlist-ref }}
+        INCLUDE_PINGDOM: ${{ inputs.include-pingdom }}
       run: bash "${{ github.action_path }}/get-laa-ips.sh"
