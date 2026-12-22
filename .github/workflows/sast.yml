@@ -283,6 +283,44 @@ jobs:
             fi
           done
 
+      # For app projects without a manifest name (e.g. a jar), Snyk builds the run ID from
+      # `image:tag:path`. GitHub uses that ID as the code scanning category, so every new
+      # image tag creates a new category and earlier alerts never close. Remove the tag or
+      # digest so the category stays the same between runs.
+      - name: Stabilise container SARIF categories
+        if: ${{ always() && inputs.image_uri != '' && hashFiles('sarif/snyk.sarif') != '' }}
+        env:
+          INPUTS_IMAGE_URI: ${{ inputs.image_uri }}
+        run: |
+          ref="${INPUTS_IMAGE_URI}"
+          digest=""
+          if [[ "$ref" == *@* ]]; then
+            digest="${ref#*@}"
+            ref="${ref%@*}"
+          fi
+          # Only look at the last path segment so a registry port isn't mistaken for a tag
+          name="${ref##*/}"
+          tag=""
+          if [[ "$name" == *:* ]]; then
+            tag="${name##*:}"
+          fi
+
+          if [ -z "$tag" ] && [ -z "$digest" ]; then
+            echo "No tag or digest in image_uri, leaving SARIF categories unchanged"
+            exit 0
+          fi
+
+          jq --arg tag "$tag" --arg digest "$digest" '
+            def strip($s; $sep):
+              if $s == "" then . else split($sep + $s) | join("") end;
+            (.runs[]? | select(.automationDetails.id? != null) | .automationDetails.id) |=
+              (strip($tag; ":") | strip($digest; "@"))
+          ' sarif/snyk.sarif > sarif/snyk.sarif.tmp
+          mv sarif/snyk.sarif.tmp sarif/snyk.sarif
+
+          echo "Container SARIF categories:"
+          jq -r '.runs[]?.automationDetails.id // empty' sarif/snyk.sarif
+
       - name: Sanitise SARIF files
         if: always()
         run: |

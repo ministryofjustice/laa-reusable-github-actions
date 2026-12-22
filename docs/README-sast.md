@@ -173,6 +173,20 @@ with 20 runs or fewer are not changed. Snyk results reference rules by
 `ruleId` and do not set `ruleIndex`, so merging the rules does not break
 the links between results and rules.
 
+### Stable categories for container app scans
+
+For application projects that don't have a manifest name (for example a
+jar), Snyk builds the SARIF run ID from `image:tag:path`. GitHub uses
+that ID as the code scanning category, so every new image tag (such as
+a commit SHA) would create a new category and earlier alerts would
+never close. Before upload, the workflow removes the image tag or digest
+from these IDs. IDs that don't contain the tag are left unchanged.
+
+If you adopt a version of this workflow that includes this step, alerts
+raised under the old tag-specific categories will not close on their
+own. Delete those stale configurations once under **Security → Code
+scanning → Tool status → Snyk**.
+
 ## Examples
 
 ### Scan a container image from ECR
