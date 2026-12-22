@@ -292,34 +292,29 @@ jobs:
         env:
           INPUTS_IMAGE_URI: ${{ inputs.image_uri }}
         run: |
-          ref="${INPUTS_IMAGE_URI}"
-          digest=""
-          if [[ "$ref" == *@* ]]; then
-            digest="${ref#*@}"
-            ref="${ref%@*}"
-          fi
           # Only look at the last path segment so a registry port isn't mistaken for a tag
-          name="${ref##*/}"
-          tag=""
-          if [[ "$name" == *:* ]]; then
-            tag="${name##*:}"
-          fi
+          full_name="${INPUTS_IMAGE_URI##*/}"   # e.g. app:5 or app@sha256:...
+          base_name="${full_name%%@*}"
+          base_name="${base_name%%:*}"          # e.g. app
 
-          if [ -z "$tag" ] && [ -z "$digest" ]; then
+          if [ "$full_name" = "$base_name" ]; then
             echo "No tag or digest in image_uri, leaving SARIF categories unchanged"
             exit 0
           fi
 
-          jq --arg tag "$tag" --arg digest "$digest" '
-            def strip($s; $sep):
-              if $s == "" then . else split($sep + $s) | join("") end;
-            (.runs[]? | select(.automationDetails.id? != null) | .automationDetails.id) |=
-              (strip($tag; ":") | strip($digest; "@"))
-          ' sarif/snyk.sarif > sarif/snyk.sarif.tmp
-          mv sarif/snyk.sarif.tmp sarif/snyk.sarif
-
-          echo "Container SARIF categories:"
-          jq -r '.runs[]?.automationDetails.id // empty' sarif/snyk.sarif
+          # Replace only `<name>:<tag>` / `<name>@<digest>` when followed by `:`, `/` or the end of the ID
+          if jq --arg full "$full_name" --arg base "$base_name" '
+              def swap($sep): split($full + $sep) | join($base + $sep);
+              (.runs[]? | select(.automationDetails.id? != null) | .automationDetails.id) |=
+                (swap(":") | swap("/") | if endswith($full) then .[:-($full | length)] + $base else . end)
+            ' sarif/snyk.sarif > sarif/snyk.sarif.tmp; then
+            mv sarif/snyk.sarif.tmp sarif/snyk.sarif
+            echo "Container SARIF categories:"
+            jq -r '.runs[]?.automationDetails.id // empty' sarif/snyk.sarif
+          else
+            rm -f sarif/snyk.sarif.tmp
+            echo "::warning title=SARIF categories not stabilised::Could not rewrite sarif/snyk.sarif; uploading with original categories."
+          fi
 
       - name: Sanitise SARIF files
         if: always()

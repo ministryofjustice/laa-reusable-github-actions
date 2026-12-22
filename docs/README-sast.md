@@ -179,8 +179,12 @@ For application projects that don't have a manifest name (for example a
 jar), Snyk builds the SARIF run ID from `image:tag:path`. GitHub uses
 that ID as the code scanning category, so every new image tag (such as
 a commit SHA) would create a new category and earlier alerts would
-never close. Before upload, the workflow removes the image tag or digest
-from these IDs. IDs that don't contain the tag are left unchanged.
+never close. Before upload, the workflow replaces `<name>:<tag>` or
+`<name>@<digest>` (the last part of `image_uri`) with `<name>` in these
+IDs, but only where it is followed by `:`, `/` or the end of the ID.
+Other IDs, such as the OS packages run and Node projects, are left
+unchanged. If the rewrite fails, the step logs a warning and the
+original SARIF is uploaded.
 
 If you adopt a version of this workflow that includes this step, alerts
 raised under the old tag-specific categories will not close on their
