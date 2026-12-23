@@ -20,15 +20,19 @@ on:
       timezone: "Europe/London"
   workflow_dispatch:
     inputs:
-      pr_fixes_apply:
+      PR_FIXES_APPLY:
         description: "Open a pull request if MegaLinter can automatically fix issues?"
         type: boolean
         required: false
   workflow_call:
     inputs:
-      pr_fixes_apply:
+      PR_FIXES_APPLY:
         description: "Open a pull request if MegaLinter can automatically fix issues?"
         type: boolean
+        required: false
+    secrets:
+      SLACK_WEBHOOK_URL:
+        description: "Used to send results of runs to Slack"
         required: false
 
 permissions: {}
@@ -55,11 +59,16 @@ jobs:
     steps:
       # The full MegaLinter image is large and can run in to trouble downloading in the allotted space:
       # https://docs.github.com/en/actions/how-tos/write-workflows/choose-where-workflows-run/choose-the-runner-for-a-job#choosing-github-hosted-runners
-      - name: Free up disk space
+      - name: Clean Actions Runner
         id: clean_actions_runner
         uses: ministryofjustice/actions/clean-runner@29480772a13addc0ccdac761555da45b607c244a # v1.3.2
         with:
           confirm: true
+      
+      - name: Additional disk space cleanup
+        shell: bash
+        run: |
+          sudo docker image prune --all --force
 
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -83,6 +92,54 @@ jobs:
         # You can do this using: VALIDATE_ALL_CODEBASE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         # You can find a sample file here: /.github/workflows/mega-linter/.mega-linter.yml
         # Documentation: https://megalinter.io/configuration
+
+      - name: Slack message set up
+        if: ${{ !cancelled() }}
+        id: slack-check
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          MARKDOWN_SUMMARY_FILE='./megalinter-reports/megalinter-report.md'
+          if [ ! -z "$SLACK_WEBHOOK_URL" ]; then
+            echo "Slack Channel ID found"
+            echo "slack_webhook_url_exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Slack Channel ID not found. Skipping posting to Slack."
+            echo "slack_webhook_url_exists=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -f "$MARKDOWN_SUMMARY_FILE" ]; then
+            echo "Markdown file exists. Preparing for Slack."
+            echo "markdown_file_exists=true" >> "$GITHUB_OUTPUT"
+            {
+              echo 'mega_linter_output<<MEGALINTER_MARKDOWN_EOF'
+              cat "$MARKDOWN_SUMMARY_FILE"
+              echo 'MEGALINTER_MARKDOWN_EOF'
+            } >> "$GITHUB_OUTPUT"
+          else
+            echo "Markdown file doesn't exist. Skipping posting to Slack."
+            echo "markdown_file_exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Post to Slack
+        if: ${{ !cancelled() && steps.slack-check.outputs.slack_webhook_url_exists == 'true' && steps.slack-check.outputs.markdown_file_exists == 'true' }}
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
+        with:
+          webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
+          webhook-type: incoming-webhook
+          payload: |
+            text: "LAA MegaLinter results for repo: ${{ github.repository }}"
+            blocks:
+              - type: "section"
+                text:
+                  type: "markdown"
+                  text: ${{ steps.slack-check.outputs.mega_linter_output }}
+                accessory:
+                  type: "button"
+                  text:
+                    type: "plain_text"
+                    text: "Run id #${{ github.run_id }}"
+                  value: "run_link_button"
+                  url: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
       # Separately generating the SARIF output as to not ovewrite the formatted text output
       - name: MegaLinter SARIF generatior
@@ -149,7 +206,7 @@ jobs:
             });
 
       - name: Create MegaLinter fixes label
-        if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event.action == 'labeled' && github.event.label.name == 'apply-mega-linter-fixes') || github.event_name == 'workflow_dispatch' && inputs.pr_fixes_apply) }}
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event.action == 'labeled' && github.event.label.name == 'apply-mega-linter-fixes') || github.event_name == 'workflow_dispatch' && inputs.PR_FIXES_APPLY) }}
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
@@ -171,7 +228,7 @@ jobs:
 
       - name: Prepare MegaLinter fixes
         id: prepare-fixes
-        if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event.action == 'labeled' && github.event.label.name == 'apply-mega-linter-fixes') || github.event_name == 'workflow_dispatch' && inputs.pr_fixes_apply) }}
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event.action == 'labeled' && github.event.label.name == 'apply-mega-linter-fixes') || github.event_name == 'workflow_dispatch' && inputs.PR_FIXES_APPLY) }}
         shell: bash
         run: |
           source_dir="./megalinter-reports/updated_sources"
