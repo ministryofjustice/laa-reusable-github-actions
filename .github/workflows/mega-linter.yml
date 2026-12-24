@@ -100,46 +100,52 @@ jobs:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
         run: |
           MARKDOWN_SUMMARY_FILE='./megalinter-reports/megalinter-report.md'
-          if [ ! -z "$SLACK_WEBHOOK_URL" ]; then
-            echo "Slack Channel ID found"
-            echo "slack_webhook_url_exists=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Slack Channel ID not found. Skipping posting to Slack."
-            echo "slack_webhook_url_exists=false" >> "$GITHUB_OUTPUT"
+          if [ -z "$SLACK_WEBHOOK_URL" ]; then
+            echo "Slack webhook not found. Skipping posting to Slack."
+            exit 0
           fi
-          if [ -f "$MARKDOWN_SUMMARY_FILE" ]; then
-            echo "Markdown file exists. Preparing for Slack."
-            echo "markdown_file_exists=true" >> "$GITHUB_OUTPUT"
-            {
-              echo 'mega_linter_output<<MEGALINTER_MARKDOWN_EOF'
-              cat "$MARKDOWN_SUMMARY_FILE"
-              echo 'MEGALINTER_MARKDOWN_EOF'
-            } >> "$GITHUB_OUTPUT"
-          else
+          if [ ! -f "$MARKDOWN_SUMMARY_FILE" ]; then
             echo "Markdown file doesn't exist. Skipping posting to Slack."
-            echo "markdown_file_exists=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
 
+          SUMMARY_FILE="$RUNNER_TEMP/megalinter-slack-summary.md"
+          awk '/^## Detailed Issues[[:space:]]*$/ { exit } { print }' \
+            "$MARKDOWN_SUMMARY_FILE" > "$SUMMARY_FILE"
+          if ! grep -q '^## Detailed Issues[[:space:]]*$' "$MARKDOWN_SUMMARY_FILE"; then
+            echo "No Detailed Issues heading found; sending the complete report."
+          fi
+          if ! jq -e -n --rawfile summary "$SUMMARY_FILE" \
+            '$summary | length > 0 and length <= 12000' > /dev/null; then
+            echo "::error::MegaLinter summary must contain between 1 and 12000 characters for Slack."
+            exit 1
+          fi
+          jq -n --rawfile summary "$SUMMARY_FILE" \
+            --arg repository "$GITHUB_REPOSITORY" \
+            --arg run_id "$GITHUB_RUN_ID" \
+            --arg run_url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            '{
+              text: ("LAA MegaLinter results for repo: " + $repository),
+              blocks: [
+                {type: "markdown", text: $summary},
+                {type: "actions", elements: [{
+                  type: "button",
+                  text: {type: "plain_text", text: ("Run id #" + $run_id)},
+                  value: "run_link_button",
+                  url: $run_url
+                }]}
+              ]
+            }' > "$RUNNER_TEMP/megalinter-slack-payload.json"
+          echo "slack_payload_ready=true" >> "$GITHUB_OUTPUT"
+
       - name: Post to Slack
-        if: ${{ !cancelled() && steps.slack-check.outputs.slack_webhook_url_exists == 'true' && steps.slack-check.outputs.markdown_file_exists == 'true' }}
+        if: ${{ !cancelled() && steps.slack-check.outcome == 'success' && steps.slack-check.outputs.slack_payload_ready == 'true' }}
         uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         with:
           webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
           webhook-type: incoming-webhook
-          payload: |
-            text: "LAA MegaLinter results for repo: ${{ github.repository }}"
-            blocks:
-              - type: "section"
-                text:
-                  type: "markdown"
-                  text: ${{ steps.slack-check.outputs.mega_linter_output }}
-                accessory:
-                  type: "button"
-                  text:
-                    type: "plain_text"
-                    text: "Run id #${{ github.run_id }}"
-                  value: "run_link_button"
-                  url: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          errors: true
+          payload-file-path: ${{ runner.temp }}/megalinter-slack-payload.json
 
       # Separately generating the SARIF output as to not ovewrite the formatted text output
       - name: MegaLinter SARIF generatior
