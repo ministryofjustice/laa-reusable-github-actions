@@ -1,10 +1,8 @@
-# LAA Reusable Github Actions
+# LAA Reusable GitHub Actions
 
-Following the publication of [this article](https://docs.github.com/en/actions/learn-github-actions/reusing-workflows) by Github announcing the beta release of reusable workflows, this is an attempt to start a central repository of github jobs that can be called from remote repositories.
+Reusable GitHub Actions workflows and actions for LAA repositories. Teams can call a workflow as a job or use individual actions as steps in their own workflows.
 
-## Notices
-
-This is a beta function from Github and may be changed/break at very short notice
+Workflows combine common build, deployment, scanning and versioning jobs. Actions provide smaller building blocks for use in custom workflows.
 
 ## Approvals Process
 
@@ -12,123 +10,131 @@ When raising a Pull Request against this repository, you will need an approval f
 
 To request a review, post the PR link in #ask-laa-sre
 
-## Currently available workflows
+## Available workflows and actions
 
-See dedicated READMEs where available
+Start with a reusable workflow when it meets your needs. Use individual actions when you need to customise the steps or combine them with your own workflow. Workflows are called as jobs; actions are called as steps.
 
-- brakeman
-- rspec
-- rubocop
-- [Static Application Security Testing (SAST - Snyk container, IaC, and code scanning)](docs/README-sast.md)
-- [Snyk Dependency (SCA) Scan](docs/README-snyk-sca-scan.md)
-- snyk (legacy Docker image scan)
-- [Build and Push Image (Cloud Platform)](docs/README-cp-build-push.md)
-- [Build and Push Image (Modernisation Platform)](docs/README-mp-build-push.md)
-- [Deploy via Helm (Cloud Platform). For use with a dedicated generic-service helm chart](docs/README-cp-deploy.md)
-- [Build, Push and Deploy via Helm (Cloud Platform). For use with a dedicated generic-service helm chart](docs/README-cp-build-push-deploy.md)
-- [Compute snapshot version](docs/README-compute-version.md#compute-snapshot-version-workflow) (`{major}.{minor}.{patch}-{short-sha}-SNAPSHOT`, e.g. for pull request image tags)
+### 📦 Build and publish
+
+| Name | Type | When to use it |
+| --- | --- | --- |
+| [CP build and push](docs/README-cp-build-push.md) | Workflow | Use for Cloud Platform: authenticate to ECR, build and push an image, then call [SAST](docs/README-sast.md). |
+| [MP build and push](docs/README-mp-build-push.md) | Workflow | Use for Modernisation Platform: authenticate to ECR, build and push an image, then call [SAST](docs/README-sast.md) (see the scanning note below). |
+| [build-and-push](.github/actions/build-and-push/action.yml) | Action | Use for a custom build pipeline; authenticate to the registry and configure scanning separately. |
+| [ecr-auth](.github/actions/ecr-auth/action.yml) | Action | Use in a custom pipeline to authenticate to AWS and ECR; the [CP](docs/README-cp-build-push.md) and [MP](docs/README-mp-build-push.md) build workflows handle this for you. |
+
+### 🚀 Deployment
+
+| Name | Type | When to use it |
+| --- | --- | --- |
+| [CP Helm deploy](docs/README-cp-deploy.md) | Workflow | Use for Cloud Platform deployments with the generic Helm chart; handles cluster authentication and deployment. |
+| [helm-deploy](.github/actions/helm-deploy/action.yml) | Action | Use for a custom Helm deployment; set up the chart and cluster authentication separately. |
+| [authenticate_to_cluster](.github/actions/authenticate_to_cluster/action.yml) | Action | Use to configure Kubernetes authentication in a custom deployment; [CP Helm deploy](docs/README-cp-deploy.md) handles this for you. |
+| [get-laa-ips](docs/README-get-laa-ips.md) | Action | Get a tag-filtered LAA IP allowlist for a Helm ingress annotation. |
+
+### 🔒 Security scanning
+
+| Name | Type | When to use it |
+| --- | --- | --- |
+| [SAST](docs/README-sast.md) | Workflow | Scan application code, infrastructure as code and container images with Snyk; already called by the [CP](docs/README-cp-build-push.md) and [MP](docs/README-mp-build-push.md) build workflows. |
+| [Snyk dependency scan](docs/README-snyk-sca-scan.md) | Workflow | Scan project dependencies with Snyk; separate from [SAST](docs/README-sast.md) and the build and push workflows. |
+| [secret-detection](.github/actions/secret-detection/action.yml) | Action | Scan a repository for secrets with TruffleHog. |
+| [snyk-auth](.github/actions/snyk-auth/action.yml) | Action | Obtain a Snyk OAuth token for custom scanning steps; [SAST](docs/README-sast.md) and the [dependency scan](docs/README-snyk-sca-scan.md) handle authentication. |
+
+[CP build and push](docs/README-cp-build-push.md) already calls [SAST](docs/README-sast.md) for the image and code, so a separate SAST job would duplicate those scans. Call SAST separately if you need additional configuration, such as an infrastructure-as-code path. The [dependency scan](docs/README-snyk-sca-scan.md) is separate and can be added alongside it.
+
+[MP build and push](docs/README-mp-build-push.md) also calls SAST, but currently does not pass the ECR role required by SAST for an image scan, so that scan fails.
+
+### ✨ Code quality
+
+| Name | Type | When to use it |
+| --- | --- | --- |
+| [python-linting-and-formatting](.github/actions/python-linting-and-formatting/action.yml) | Action | Check linting and formatting with Ruff for Python files changed in a pull request. |
+
+### 🏷️ Versioning
+
+| Name | Type | When to use it |
+| --- | --- | --- |
+| [Compute snapshot version](docs/README-compute-version.md#compute-snapshot-version-workflow) | Workflow | Generate a version such as `1.4.0-a1b2c3d-SNAPSHOT` for a preview build. |
+| [compute-version](docs/README-compute-version.md) | Action | Calculate the next version from Git tags and Conventional Commits in a custom workflow; the [snapshot workflow](docs/README-compute-version.md#compute-snapshot-version-workflow) already uses it. |
+
+### 🔔 Notifications
+
+| Name | Type | When to use it |
+| --- | --- | --- |
+| [slack-notify](docs/README-slack-notify.md) | Action | Send a success, warning or danger message to a Slack webhook; the [dependency scan](docs/README-snyk-sca-scan.md) can already send notifications. |
 
 ## Invoking a workflow
 
-In your repo's workflows you can invoke one of the workflows (available in `.github/workflows/`) with
+Call a reusable workflow from a job in your repository. For example, build and push a Cloud Platform image and scan it with Snyk:
 
 ```yaml
+name: Build and scan
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
 jobs:
-  rubocop:
-    uses: ministryofjustice/laa-reusable-github-actions/.github/workflows/rubocop.yml@main
+  build-push-scan:
+    uses: ministryofjustice/laa-reusable-github-actions/.github/workflows/cp-build-push.yml@8ba147bb28eee2430d0501c836c86da38f9a703f # v0.3.0
+    permissions:
+      contents: read
+      id-token: write
+      actions: read
+      security-events: write
+    with:
+      app_name: my-app
+      ecr_repository: ${{ vars.DEV_ECR_REPOSITORY }}
+    secrets:
+      SNYK_CLIENT_ID: ${{ secrets.SNYK_CLIENT_ID }}
+      SNYK_CLIENT_SECRET: ${{ secrets.SNYK_CLIENT_SECRET }}
+      ECR_ROLE_TO_ASSUME: ${{ secrets.DEV_ECR_ROLE_TO_ASSUME }}
 ```
 
-This can be broken down as follows:
+Configure the ECR repository variable and secrets in the calling repository. The image defaults to the triggering commit SHA as its tag. See the [Express TypeScript template](https://github.com/ministryofjustice/laa-express-typescript-template/blob/4a406537836ae2f34c1c3721815561f2a8081f4b/.github/workflows/deploy.yml#L50-L84) for an example that passes the resulting image details to a deployment workflow.
 
-`ministryofjustice/laa-reusable-github-actions/.github/workflows/rubocop.yml@main`  
-`{---------------- repo_name ----------------}/{-- path to workflow file --}@{version}`
+To compute a snapshot version for the pull request head instead:
 
-Where version is the branch name  
-So if you create a branch named `improve-rubocop` you could test the
-workflow on your remote repo by calling `ministryofjustice/laa-reusable-github-actions/.github/workflows/rubocop.yml@improve-rubocop`
+```yaml
+name: Compute snapshot version
+on: pull_request
 
-## Currently available actions
+permissions:
+  contents: read
 
-- authenticate_to_cluster (k8s auth)
-- build-and-push / build_and_push_with_cache (Docker build and push to a registry)
-- [compute-version](docs/README-compute-version.md) (next semver from the last `v*` Release Tag and Conventional Commits)
-- ecr-auth (bundled AWS and ECR auth)
-- [get-laa-ips](docs/README-get-laa-ips.md) (tag-filtered LAA IP allowlist from `laa-ip-allowlist` via Octo STS, escaped for a `helm --set` ingress annotation; requires `id-token: write`; fails if empty)
-- helm-deploy (helm upgrade, for use with a dedicated generic-service helm chart)
-- helm-kube-score (kube-score via helm templating)
-- image-scan (trivy)
-- python-linting-and-formatting
-- secret-detection (trufflehog)
-- [slack-notify](docs/README-slack-notify.md) (colour-coded success / warning / danger message to a Slack webhook; skips when no webhook is set)
-- snyk-auth (Snyk OAuth token exchange, used by the `sast.yml` and `snyk-sca-scan.yml` workflows)
+jobs:
+  snapshot-version:
+    uses: ministryofjustice/laa-reusable-github-actions/.github/workflows/compute-snapshot-version.yml@8ba147bb28eee2430d0501c836c86da38f9a703f # v0.3.0
+    with:
+      ref: ${{ github.event.pull_request.head.sha }}
+```
+
+Pin workflow and action references to a full commit SHA and include the corresponding release tag in a comment. Check the [releases](https://github.com/ministryofjustice/laa-reusable-github-actions/releases) for newer versions. Pinning a workflow does not pin any dependencies that the workflow itself references by a moving tag or branch.
 
 ## Invoking an action
 
-In your repo's workflows you can invoke one of the github actions (available in `.github/actions/`) with
+Use an action as a step in your repository's workflow. For example, compute the next version from the repository's history and tags:
 
 ```yaml
-# example staging deployment requiring authentication to the kubernetes cluster
-  deploy-staging:
-    runs-on: ubuntu-latest
-    needs: build
-    environment: staging
+name: Compute version
+on: pull_request
 
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v3
-
-      - name: Authenticate to cluster
-        uses: ministryofjustice/laa-reusable-github-actions/.github/actions/authenticate_to_cluster@main
-        with:
-          kube-cert: ${{ secrets.KUBE_STAGING_CERT }}
-          kube-token: ${{ secrets.KUBE_STAGING_TOKEN }}
-          kube-cluster: ${{ secrets.KUBE_STAGING_CLUSTER }}
-          kube-namespace: ${{ secrets.KUBE_STAGING_NAMESPACE }}
-
-      - name: deployment
-        ...
-
-```
-
-Note that you may want to use the action but pin it so changes to it do not impact your workflow. To achieve this you can use a commit shah after the `@`.
-
-```yaml
-# example using a pinned version of the action for security and stability
-uses: ministryofjustice/laa-reusable-github-actions/.github/actions/authenticate_to_cluster@7666443ea3f635ec52544311e0f0ea51830468c0
-```
-
-### Warning
-
-I have set the job name of the initial workflows as `scan` so that, when you use a header
-in _your_ repo it will be reflected in the calling path inside your pull request
-So if you have a pull request workflow file in your repo like so:
-
-```yaml
-name: Pull request
-on: [pull_request]
+permissions:
+  contents: read
 
 jobs:
-  rubocop:
-    uses: ministryofjustice/laa-reusable-github-actions/.github/workflows/rubocop.yml@main
-
-  something:
+  version:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:10.11
-        # <snip>
-```
-
-Your pull request checks will resemble
-
-```text
-Pull request / rubocop / scan (pull_request)
-Pull request / something (pull_request)
-```
-
-So it doesn't duplicate the local job `rubocop` e.g.
-
-```text
-Pull request / rubocop / rubocop (pull_request)
-Pull request / something (pull_request)
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - name: Compute version
+        id: compute
+        uses: ministryofjustice/laa-reusable-github-actions/.github/actions/compute-version@8ba147bb28eee2430d0501c836c86da38f9a703f # v0.3.0
+      - run: echo "Next version is ${{ steps.compute.outputs.next_version }}"
 ```
