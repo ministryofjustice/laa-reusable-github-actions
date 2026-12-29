@@ -129,7 +129,7 @@ jobs:
       - name: Set up Helm
         id: setup-helm
         if: ${{ !cancelled() && inputs.iac_path != '' && hashFiles(format('{0}/Chart.yaml', inputs.iac_path)) != '' }}
-        uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5
 
       - name: Render Helm charts for IaC scanning
         id: render-iac
