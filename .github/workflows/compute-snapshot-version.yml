@@ -33,7 +33,7 @@ jobs:
 
       - name: Compute version
         id: compute
-        uses: ministryofjustice/laa-reusable-github-actions/.github/actions/compute-version@main
+        uses: $/.github/actions/compute-version
 
       - name: Compute snapshot version
         id: version

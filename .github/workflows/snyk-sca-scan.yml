@@ -113,7 +113,7 @@ jobs:
 
       - name: Obtain short-lived token
         id: auth
-        uses: ministryofjustice/laa-reusable-github-actions/.github/actions/snyk-auth@6db001458db30ae747d9eb8eb25707ce52b359bc
+        uses: $/.github/actions/snyk-auth
         if: ${{ env.has_token == 'false' }}
         with:
           client_id: ${{ secrets.SNYK_CLIENT_ID }}
@@ -126,7 +126,7 @@ jobs:
           java-version: ${{ inputs.java_version }}
 
       - name: Install Snyk CLI
-        uses: snyk/actions/setup@9adf32b1121593767fc3c057af55b55db032dc04
+        uses: snyk/actions/setup@9adf32b1121593767fc3c057af55b55db032dc04 # v1.0.0
 
       - name: Scan dependencies using Snyk
         id: scan
@@ -221,7 +221,7 @@ jobs:
 
       - name: Notify the shared Slack channel
         if: always() && steps.summary.outcome == 'success'
-        uses: ministryofjustice/laa-reusable-github-actions/.github/actions/slack-notify@8fb98919c43568d59b9fdd72b5a8aa59c675e625 # v0.2.3
+        uses: $/.github/actions/slack-notify
         with:
           webhook_url: ${{ secrets.SLACK_WEBHOOK_URL }}
           tier: danger
@@ -230,7 +230,7 @@ jobs:
 
       - name: Notify the team Slack channel
         if: always() && steps.summary.outcome == 'success'
-        uses: ministryofjustice/laa-reusable-github-actions/.github/actions/slack-notify@8fb98919c43568d59b9fdd72b5a8aa59c675e625 # v0.2.3
+        uses: $/.github/actions/slack-notify
         with:
           webhook_url: ${{ secrets.TEAM_SLACK_WEBHOOK_URL }}
           tier: danger
