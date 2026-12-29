@@ -57,6 +57,8 @@ on:
         description: "Optional incoming webhook for a team-owned channel. Receives the same alert in addition to SLACK_WEBHOOK_URL."
         required: false
 
+permissions: {}
+
 jobs:
   sca-scan:
     name: Snyk SCA scan
