@@ -1,0 +1,23 @@
+name: Prepare MegaLinter Slack payload
+description: Create a Slack payload from the MegaLinter summary report.
+
+inputs:
+  slack-webhook-url:
+    description: Slack webhook URL. When empty, payload preparation is skipped.
+    required: false
+
+outputs:
+  slack_payload_ready:
+    description: Whether a Slack payload was prepared.
+    value: ${{ steps.prepare.outputs.slack_payload_ready }}
+
+runs:
+  using: composite
+  steps:
+    - name: Prepare Slack payload
+      id: prepare
+      shell: bash
+      env:
+        SLACK_WEBHOOK_URL: ${{ inputs.slack-webhook-url }}
+        GITHUB_ACTION_PATH: ${{ github.action_path }}
+      run: bash "$GITHUB_ACTION_PATH/prepare-megalinter-slack-payload.sh"

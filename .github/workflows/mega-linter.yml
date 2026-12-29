@@ -16,7 +16,7 @@ on:
     branches:
       - main
   schedule:
-    - cron: "0 08 * * mon"
+    - cron: "0 8 1-7 * 1"
       timezone: "Europe/London"
   workflow_dispatch:
     inputs:
@@ -96,47 +96,9 @@ jobs:
       - name: Slack message set up
         if: ${{ !cancelled() }}
         id: slack-check
-        env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-        run: |
-          MARKDOWN_SUMMARY_FILE='./megalinter-reports/megalinter-report.md'
-          if [ -z "$SLACK_WEBHOOK_URL" ]; then
-            echo "Slack webhook not found. Skipping posting to Slack."
-            exit 0
-          fi
-          if [ ! -f "$MARKDOWN_SUMMARY_FILE" ]; then
-            echo "Markdown file doesn't exist. Skipping posting to Slack."
-            exit 0
-          fi
-
-          SUMMARY_FILE="$RUNNER_TEMP/megalinter-slack-summary.md"
-          awk '/^## Detailed Issues[[:space:]]*$/ { exit } { print }' \
-            "$MARKDOWN_SUMMARY_FILE" > "$SUMMARY_FILE"
-          if ! grep -q '^## Detailed Issues[[:space:]]*$' "$MARKDOWN_SUMMARY_FILE"; then
-            echo "No Detailed Issues heading found; sending the complete report."
-          fi
-          if ! jq -e -n --rawfile summary "$SUMMARY_FILE" \
-            '$summary | length > 0 and length <= 12000' > /dev/null; then
-            echo "::error::MegaLinter summary must contain between 1 and 12000 characters for Slack."
-            exit 1
-          fi
-          jq -n --rawfile summary "$SUMMARY_FILE" \
-            --arg repository "$GITHUB_REPOSITORY" \
-            --arg run_id "$GITHUB_RUN_ID" \
-            --arg run_url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
-            '{
-              text: ("LAA MegaLinter results for repo: " + $repository),
-              blocks: [
-                {type: "markdown", text: $summary},
-                {type: "actions", elements: [{
-                  type: "button",
-                  text: {type: "plain_text", text: ("Run id #" + $run_id)},
-                  value: "run_link_button",
-                  url: $run_url
-                }]}
-              ]
-            }' > "$RUNNER_TEMP/megalinter-slack-payload.json"
-          echo "slack_payload_ready=true" >> "$GITHUB_OUTPUT"
+        uses: $/.github/actions/prepare-megalinter-slack-payload
+        with:
+          slack-webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
 
       - name: Post to Slack
         if: ${{ !cancelled() && steps.slack-check.outcome == 'success' && steps.slack-check.outputs.slack_payload_ready == 'true' }}
