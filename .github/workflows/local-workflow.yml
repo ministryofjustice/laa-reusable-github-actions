@@ -10,12 +10,12 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #--v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: Secret Detection
-        uses: ministryofjustice/laa-reusable-github-actions/.github/actions/secret-detection@0cb7eb8ab4bf643986ab36ecf3ffcdffa9b55214 # SHA for main as of 3 JUN 2026
+        uses: $/.github/actions/secret-detection
 
   slack_notify:
     runs-on: ubuntu-latest
@@ -24,10 +24,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #--v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Action skips when no webhook is set
-        uses: ./.github/actions/slack-notify
+        uses: $/.github/actions/slack-notify
         with:
           webhook_url: ""
           tier: danger
@@ -40,7 +40,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #--v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Test compute-version
         run: bash scripts/test-compute-version.sh
@@ -53,25 +53,25 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #--v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Test get-laa-ips script
         run: bash scripts/test-get-laa-ips.sh
 
       - name: Default groups
         id: default
-        uses: ./.github/actions/get-laa-ips
+        uses: $/.github/actions/get-laa-ips
 
       - name: Custom groups
         id: custom
-        uses: ./.github/actions/get-laa-ips
+        uses: $/.github/actions/get-laa-ips
         with:
           groups: "external staff;external mp-live"
 
       - name: Invalid tag is rejected
         id: invalid
         continue-on-error: true
-        uses: ./.github/actions/get-laa-ips
+        uses: $/.github/actions/get-laa-ips
         with:
           groups: "external $(id)"
 
