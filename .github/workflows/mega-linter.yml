@@ -61,14 +61,12 @@ jobs:
       # https://docs.github.com/en/actions/how-tos/write-workflows/choose-where-workflows-run/choose-the-runner-for-a-job#choosing-github-hosted-runners
       - name: Clean Actions Runner
         id: clean_actions_runner
-        uses: ministryofjustice/actions/clean-runner@29480772a13addc0ccdac761555da45b607c244a # v1.3.2
+        uses: ministryofjustice/actions/clean-runner@19bbffcd7032f3bf25c48f1dc4d07dbfdd77537e # based on v1.3.2
         with:
           confirm: true
-      
-      - name: Additional disk space cleanup
-        shell: bash
-        run: |
-          sudo docker image prune --all --force
+          summary_output_post: false
+          remove_docker_images: true
+          remove_docker_images_all: true
 
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -44,7 +44,7 @@ jq -n --rawfile summary "$SUMMARY_FILE" \
         }]}
       elif ($value | test("^[0-9]+([.][0-9]+)?s$")) then
         {type: "raw_number", value: ($value | sub("s$"; "") | tonumber), text: $value}
-      elif ($value | test("^[0-9]+([.][0-9]+)?$")) then
+      elif ($value | test("^-?[0-9]+([.][0-9]+)?([eE][+-]?[0-9]+)?$")) then
         {type: "raw_number", value: ($value | tonumber), text: $value}
       else
         {type: "raw_text", text: (if $value == "" then "-" else $value end)}
@@ -73,7 +73,15 @@ jq -n --rawfile summary "$SUMMARY_FILE" \
               | (if $summary_text == "" then [] else [{type: "markdown", text: $summary_text}] end)
                 + [{
                   type: "data_table",
-                  caption: ($summary | split("\n")[0]),
+                  caption: (
+                    $summary | split("\n")[0]
+                    | sub("^##[[:space:]]*"; "")
+                    | if test("\\[[^]]+\\]\\([^)]+\\)") then
+                        capture("^(?<before>.*?)\\[(?<label>[^]]+)\\]\\([^)]+\\)(?<after>.*)$") as $caption
+                        | $caption.before + $caption.label + $caption.after
+                      else .
+                      end
+                  ),
                   rows: (
                     [(["Status"] + $table_rows[0] | map({type: "raw_text", text: .}))]
                     + [$table_rows[1:][]
