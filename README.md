@@ -19,7 +19,7 @@ Start with a reusable workflow when it meets your needs. Use individual actions 
 | Name | Type | When to use it |
 | --- | --- | --- |
 | [CP build and push](docs/README-cp-build-push.md) | Workflow | Use for Cloud Platform: authenticate to ECR, build and push an image, then call [SAST](docs/README-sast.md). |
-| [MP build and push](docs/README-mp-build-push.md) | Workflow | Use for Modernisation Platform: authenticate to ECR, build and push an image, then call [SAST](docs/README-sast.md) (see the scanning note below). |
+| [MP build and push](docs/README-mp-build-push.md) | Workflow | Use for Modernisation Platform: authenticate to ECR, build and push an image, then call [SAST](docs/README-sast.md). |
 | [build-and-push](.github/actions/build-and-push/action.yml) | Action | Use for a custom build pipeline; authenticate to the registry and configure scanning separately. |
 | [ecr-auth](.github/actions/ecr-auth/action.yml) | Action | Use in a custom pipeline to authenticate to AWS and ECR; the [CP](docs/README-cp-build-push.md) and [MP](docs/README-mp-build-push.md) build workflows handle this for you. |
 
@@ -41,9 +41,7 @@ Start with a reusable workflow when it meets your needs. Use individual actions 
 | [secret-detection](.github/actions/secret-detection/action.yml) | Action | Scan a repository for secrets with TruffleHog. |
 | [snyk-auth](.github/actions/snyk-auth/action.yml) | Action | Obtain a Snyk OAuth token for custom scanning steps; [SAST](docs/README-sast.md) and the [dependency scan](docs/README-snyk-sca-scan.md) handle authentication. |
 
-[CP build and push](docs/README-cp-build-push.md) already calls [SAST](docs/README-sast.md) for the image and code, so a separate SAST job would duplicate those scans. Call SAST separately if you need additional configuration, such as an infrastructure-as-code path. The [dependency scan](docs/README-snyk-sca-scan.md) is separate and can be added alongside it.
-
-[MP build and push](docs/README-mp-build-push.md) also calls SAST, but currently does not pass the ECR role required by SAST for an image scan, so that scan fails.
+[CP build and push](docs/README-cp-build-push.md) and [MP build and push](docs/README-mp-build-push.md) already call [SAST](docs/README-sast.md) for the image and code, so a separate SAST job would duplicate those scans. Call SAST separately if you need additional configuration, such as an infrastructure-as-code path. The [dependency scan](docs/README-snyk-sca-scan.md) is separate and can be added alongside it.
 
 ### ✨ Code quality
 

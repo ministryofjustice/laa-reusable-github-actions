@@ -16,12 +16,13 @@ on:
         description: "Snapshot version in {major}.{minor}.{patch}-{short-sha}-SNAPSHOT format."
         value: ${{ jobs.compute-snapshot-version.outputs.snapshot_version }}
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   compute-snapshot-version:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     outputs:
       snapshot_version: ${{ steps.version.outputs.snapshot_version }}
     steps:

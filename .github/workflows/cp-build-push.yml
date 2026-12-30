@@ -61,6 +61,8 @@ on:
       ECR_ROLE_TO_ASSUME:
         required: true
 
+permissions: {}
+
 jobs:
   build_push:
     runs-on: ubuntu-latest
@@ -110,6 +112,11 @@ jobs:
 
   scan:
     needs: build_push
+    permissions:
+      id-token: write
+      contents: read
+      security-events: write
+      actions: read
     uses: $/.github/workflows/sast.yml
     with:
       image_uri: ${{ needs.build_push.outputs.image_uri }}

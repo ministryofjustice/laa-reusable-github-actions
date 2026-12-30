@@ -4,6 +4,10 @@ description: A reusable workflow to perform SaST on a given repo. See docs/READM
 on:
   workflow_call:
     inputs:
+      environment:
+        description: "Optional GitHub environment containing secrets and variables for the scan"
+        required: false
+        type: string
       image_uri:
         description: "URI of image to scan. The workflow intentionally doesn't perform any image building."
         required: false
@@ -33,6 +37,14 @@ on:
         required: false
         default: "laa-reusable-snyk"
         type: string
+      ecr_region:
+        description: "AWS region for ECR; falls back to the environment's AWS_REGION variable, then eu-west-2"
+        required: false
+        type: string
+      ecr_role_name:
+        description: "IAM role name to combine with DEPLOYMENT_ACCOUNT_ID when ECR_ROLE_TO_ASSUME is not set"
+        required: false
+        type: string
     # These secrets MUST be set to authenticate
     # You can alternatively also pass a static token in to authenticate
     secrets:
@@ -44,6 +56,10 @@ on:
         required: false
       ECR_ROLE_TO_ASSUME:
         required: false
+      DEPLOYMENT_ACCOUNT_ID:
+        required: false
+
+permissions: {}
 
 jobs:
   sast:
@@ -54,6 +70,7 @@ jobs:
       contents: read
       security-events: write
       actions: read
+    environment: ${{ inputs.environment }}
     steps:
       - name: Checkout
         id: checkout
@@ -69,11 +86,11 @@ jobs:
         run: |
           echo "has_token=${{ secrets.SNYK_TOKEN != '' }}" >> $GITHUB_ENV
           echo "has_oauth=${{ secrets.SNYK_CLIENT_ID != '' && secrets.SNYK_CLIENT_SECRET != ''}}" >> $GITHUB_ENV
-          echo "has_ecr_role=${{ secrets.ECR_ROLE_TO_ASSUME != '' }}" >> $GITHUB_ENV
+          echo "has_ecr_role=${{ secrets.ECR_ROLE_TO_ASSUME != '' || (secrets.DEPLOYMENT_ACCOUNT_ID != '' && inputs.ecr_role_name != '') }}" >> $GITHUB_ENV
 
           has_token="${{ secrets.SNYK_TOKEN != '' }}"
           has_oauth="${{ secrets.SNYK_CLIENT_ID != '' && secrets.SNYK_CLIENT_SECRET != ''}}"
-          has_ecr_role="${{ secrets.ECR_ROLE_TO_ASSUME != '' }}"
+          has_ecr_role="${{ secrets.ECR_ROLE_TO_ASSUME != '' || (secrets.DEPLOYMENT_ACCOUNT_ID != '' && inputs.ecr_role_name != '') }}"
 
           if [[ "$has_token" == 'false' && "$has_oauth" == 'false' ]]; then
             echo "::error::Either SNYK_TOKEN or both SNYK_CLIENT_ID and SNYK_CLIENT_SECRET must be set"
@@ -81,7 +98,7 @@ jobs:
           fi
 
           if [[ "${INPUTS_IMAGE_URI}" != '' && "$has_ecr_role" == 'false' ]]; then
-            echo "::error::image_uri was provided but no ECR role is configured. Set the ECR_ROLE_TO_ASSUME secret or pass the ecr_role input."
+            echo "::error::image_uri was provided but no ECR role is configured. Set ECR_ROLE_TO_ASSUME or provide DEPLOYMENT_ACCOUNT_ID and ecr_role_name."
             exit 1
           fi
 
@@ -102,8 +119,8 @@ jobs:
         if: ${{ !cancelled() && env.has_ecr_role == 'true' }}
         uses: $/.github/actions/ecr-auth
         with:
-          ecr_role: ${{ secrets.ECR_ROLE_TO_ASSUME }}
-          ecr_region: "eu-west-2"
+          ecr_role: ${{ secrets.ECR_ROLE_TO_ASSUME || (secrets.DEPLOYMENT_ACCOUNT_ID != '' && inputs.ecr_role_name != '' && format('arn:aws:iam::{0}:role/{1}', secrets.DEPLOYMENT_ACCOUNT_ID, inputs.ecr_role_name)) || '' }}
+          ecr_region: ${{ inputs.ecr_region || (inputs.environment != '' && vars.AWS_REGION) || 'eu-west-2' }}
           role-session-name: ${{ inputs.ecr_session_name }}
 
       - name: Obtain Short-lived token

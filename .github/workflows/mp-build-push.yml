@@ -47,6 +47,14 @@ on:
         required: true
       SNYK_CLIENT_SECRET:
         required: true
+      DEPLOYMENT_ACCOUNT_ID:
+        description: "AWS deployment account ID; may also be supplied by the deployment environment"
+        required: false
+      ECR_ACCOUNT_ID:
+        description: "AWS account ID containing the ECR repository; may also be supplied by the deployment environment"
+        required: false
+
+permissions: {}
 
 jobs:
   build_push:
@@ -65,6 +73,8 @@ jobs:
         
     - name: Git Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
 
     #--Prereq steps https://user-guide.modernisation-platform.service.justice.gov.uk/user-guide/deploying-your-application.html#using-oidc-in-your-application-deployment-pipeline
     - name: ECR Auth
@@ -101,13 +111,23 @@ jobs:
         
   scan:
     needs: build_push
+    permissions:
+      id-token: write
+      contents: read
+      security-events: write
+      actions: read
     uses: $/.github/workflows/sast.yml
     with:
+      environment: ${{ inputs.environment }}
       image_uri: ${{ needs.build_push.outputs.image_uri }}
       dockerfile_path: ${{ inputs.dockerfile_path }}
+      ecr_role_name: modernisation-platform-oidc-cicd
+      ecr_region: ${{ inputs.environment == '' && vars.AWS_REGION || '' }}
+      ecr_session_name: "github-cicd-${{ inputs.app_name }}-scan-${{ github.run_number }}"
     secrets:
       SNYK_CLIENT_ID: ${{ secrets.SNYK_CLIENT_ID }}
-      SNYK_CLIENT_SECRET: ${{ secrets.SNYK_CLIENT_SECRET }}        
+      SNYK_CLIENT_SECRET: ${{ secrets.SNYK_CLIENT_SECRET }}
+      DEPLOYMENT_ACCOUNT_ID: ${{ secrets.DEPLOYMENT_ACCOUNT_ID }}
       # critical_high_exit_code: ${{ inputs.image_scan_critical_high_exit_code }}
 
 
