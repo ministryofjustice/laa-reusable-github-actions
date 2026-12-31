@@ -1,0 +1,31 @@
+# This is an example environment file for MegaLinter
+# Full documentation on the MegaLinter config file can be found here: https://megalinter.io/configuration
+# Note: Please name your environment file: `.mega-linter.yml` and place it in the root of your repo in order for it to be found by MegaLinter
+# IMPORTANT: This environment file DOES NOT override environment variables that are set in the workflow itself
+
+LINTER_TIMEOUT_SECONDS: 0 # Disables the default 5 minute timeout for Linters, can be useful for large codebases
+
+APPLY_FIXES: all # Applies fixes to all available linters
+
+ENABLE:
+  # Specify which langauges to scan for rather than scanning for all by default
+  - JAVA
+  - ACTIONS
+  - BASH
+  - PYTHON
+
+# Reporters
+# These can be used to generate reports in a variety of formats
+# Documentation: https://megalinter.io/reporters/
+GITHUB_STATUS_REPORTER: true # This posts individual status reports for the linters on a GitHub Pull Request
+JSON_REPORT: true # Generates a JSON file of findings
+MARKDOWN_SUMMARY_REPORTER: true # Generates a markdown summary that can be pasted anywhere
+
+# You can run bash commands before a linter runs if you need to prepare for linting
+PRE_COMMANDS:
+  - command: pip install -r requirements.txt
+    cwd: "root"
+    venv: pylint # Each activiated linter gets its own virtual environment
+
+# Don't forget, if you're using environment variables, to make sure that they're secured properly
+# https://megalinter.io/config-variables-security/
