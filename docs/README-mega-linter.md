@@ -6,7 +6,7 @@ Linting and code scanning service for repositories (WIP)
 
 MegaLinter is a tool to help lint and scan code in a repository, keeping code standardised and secure. MegaLinter has the ability to also automatically provide fixes for code to assist in making it easier to keep your repository up-to-date.
 
-See the full documentation on the [LAA Developer Portal](https://developer-portal.laa.service.justice.gov.uk/docs/megalinter)
+See the full documentation on the [LAA Developer Portal](https://developer-portal.laa.service.justice.gov.uk/docs/teams/sre/megalinter)
 
 ## Installation
 
@@ -56,10 +56,10 @@ This allows the project to:
 
 ## Further reading
 
-For more information on how MegaLinter works, the linters in use and which features we have active, please visit the documentation on the [LAA Developer Portal](https://developer-portal.laa.service.justice.gov.uk/docs/megalinter)
+For more information on how MegaLinter works, the linters in use and which features we have active, please visit the documentation on the [LAA Developer Portal](https://developer-portal.laa.service.justice.gov.uk/docs/teams/sre/megalinter)
 
 ## Contact
 
 We are always taking feedback on this project and would love to know what's working, what's not as well as anything new we can add.
 
-Find our contact details on the [LAA Developer Portal](https://developer-portal.laa.service.justice.gov.uk/docs/megalinter#contact)
+Find our contact details on the [LAA Developer Portal](https://developer-portal.laa.service.justice.gov.uk/docs/teams/sre/megalinter#contact)

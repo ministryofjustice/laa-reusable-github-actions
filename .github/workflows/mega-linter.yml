@@ -1,6 +1,6 @@
 ---
 # More information on the MegaLinter workflow can be found on the LAA Developer Portal
-# https://developer-portal.laa.service.justice.gov.uk/docs/megalinter
+# https://developer-portal.laa.service.justice.gov.uk/docs/teams/sre/megalinter
 
 name: LAA MegaLinter
 
@@ -16,7 +16,7 @@ on:
     branches:
       - main
   schedule:
-    - cron: "0 8 1-7 * 1"
+    - cron: "0 8 1-7 * mon"
       timezone: "Europe/London"
   workflow_dispatch:
     inputs:
@@ -29,6 +29,10 @@ on:
       PR_FIXES_APPLY:
         description: "Open a pull request if MegaLinter can automatically fix issues?"
         type: boolean
+        required: false
+      SLACK_WEBHOOK_SECRET_NAME:
+        description: "If you already have a secret set up in your repository that you use for delivering messages to Slack, you can use that instead"
+        type: string
         required: false
     secrets:
       SLACK_WEBHOOK_URL:
@@ -91,18 +95,29 @@ jobs:
         # You can find a sample file here: /.github/workflows/mega-linter/.mega-linter.yml
         # Documentation: https://megalinter.io/configuration
 
+      - name: Check Slack webhook
+        if: ${{ !cancelled() && github.event_name == 'schedule' }}
+        id: slack-webhook
+        shell: bash
+        env:
+          SLACK_WEBHOOK_URL: ${{ (inputs.SLACK_WEBHOOK_SECRET_NAME && secrets[inputs.SLACK_WEBHOOK_SECRET_NAME]) || secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          if [[ -n "$SLACK_WEBHOOK_URL" ]]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Slack message set up
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.slack-webhook.outputs.configured == 'true' }}
         id: slack-check
         uses: $/.github/actions/prepare-megalinter-slack-payload
         with:
-          slack-webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          slack-webhook-url: ${{ (inputs.SLACK_WEBHOOK_SECRET_NAME && secrets[inputs.SLACK_WEBHOOK_SECRET_NAME]) || secrets.SLACK_WEBHOOK_URL }}
 
       - name: Post to Slack
         if: ${{ !cancelled() && steps.slack-check.outcome == 'success' && steps.slack-check.outputs.slack_payload_ready == 'true' }}
         uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         with:
-          webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
+          webhook: ${{ (inputs.SLACK_WEBHOOK_SECRET_NAME && secrets[inputs.SLACK_WEBHOOK_SECRET_NAME]) || secrets.SLACK_WEBHOOK_URL }}
           webhook-type: incoming-webhook
           errors: true
           payload-file-path: ${{ runner.temp }}/megalinter-slack-payload.json

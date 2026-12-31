@@ -34,7 +34,7 @@ runs:
           summary_args=(-v "${GITHUB_STEP_SUMMARY}:${GITHUB_STEP_SUMMARY}:rw" -e GITHUB_STEP_SUMMARY)
         fi
 
-        docker run --rm \
+        docker run --rm --quiet \
           -v /var/run/docker.sock:/var/run/docker.sock:rw \
           -v "$(pwd):/tmp/lint:rw" \
           "${summary_args[@]}" \
