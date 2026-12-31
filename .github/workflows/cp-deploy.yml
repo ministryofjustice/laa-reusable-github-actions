@@ -41,6 +41,21 @@ on:
         description: "Any additional helm arguments"
         required: false
         type: string
+    secrets:
+      KUBE_CLUSTER:
+        description: "Kubernetes cluster endpoint; may also be supplied by the deployment environment"
+        required: false
+      KUBE_NAMESPACE:
+        description: "Kubernetes namespace; may also be supplied by the deployment environment"
+        required: false
+      KUBE_TOKEN:
+        description: "Kubernetes service account token; may also be supplied by the deployment environment"
+        required: false
+      KUBE_CERT:
+        description: "Kubernetes cluster certificate authority; may also be supplied by the deployment environment"
+        required: false
+
+permissions: {}
 
 jobs:
   helm_deploy:
@@ -51,7 +66,9 @@ jobs:
     environment: ${{ inputs.environment }}
     steps:
     - name: Git Checkout
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #--v7.0.1
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
 
     - name: Obtain Octo STS Token
       uses: octo-sts/action@f603d3be9d8dd9871a265776e625a27b00effe05 # v1.1.1
@@ -61,11 +78,12 @@ jobs:
         identity: laa-reusable-actions-deploy
 
     - name: Clone Helm Chart
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #--v7.0.1
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: ministryofjustice/laa-generic-helm-chart
         token: ${{ steps.octo_sts.outputs.token }}
         path: laa-generic-helm-chart
+        persist-credentials: false
 
     - name: Kube Authentication
       id: auth

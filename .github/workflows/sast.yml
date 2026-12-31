@@ -4,6 +4,10 @@ description: A reusable workflow to perform SaST on a given repo. See docs/READM
 on:
   workflow_call:
     inputs:
+      environment:
+        description: "Optional GitHub environment containing secrets and variables for the scan"
+        required: false
+        type: string
       image_uri:
         description: "URI of image to scan. The workflow intentionally doesn't perform any image building."
         required: false
@@ -33,6 +37,14 @@ on:
         required: false
         default: "laa-reusable-snyk"
         type: string
+      ecr_region:
+        description: "AWS region for ECR; falls back to the environment's AWS_REGION variable, then eu-west-2"
+        required: false
+        type: string
+      ecr_role_name:
+        description: "IAM role name to combine with DEPLOYMENT_ACCOUNT_ID when ECR_ROLE_TO_ASSUME is not set"
+        required: false
+        type: string
     # These secrets MUST be set to authenticate
     # You can alternatively also pass a static token in to authenticate
     secrets:
@@ -44,6 +56,10 @@ on:
         required: false
       ECR_ROLE_TO_ASSUME:
         required: false
+      DEPLOYMENT_ACCOUNT_ID:
+        required: false
+
+permissions: {}
 
 jobs:
   sast:
@@ -54,6 +70,7 @@ jobs:
       contents: read
       security-events: write
       actions: read
+    environment: ${{ inputs.environment }}
     steps:
       - name: Checkout
         id: checkout
@@ -69,11 +86,11 @@ jobs:
         run: |
           echo "has_token=${{ secrets.SNYK_TOKEN != '' }}" >> $GITHUB_ENV
           echo "has_oauth=${{ secrets.SNYK_CLIENT_ID != '' && secrets.SNYK_CLIENT_SECRET != ''}}" >> $GITHUB_ENV
-          echo "has_ecr_role=${{ secrets.ECR_ROLE_TO_ASSUME != '' }}" >> $GITHUB_ENV
+          echo "has_ecr_role=${{ secrets.ECR_ROLE_TO_ASSUME != '' || (secrets.DEPLOYMENT_ACCOUNT_ID != '' && inputs.ecr_role_name != '') }}" >> $GITHUB_ENV
 
           has_token="${{ secrets.SNYK_TOKEN != '' }}"
           has_oauth="${{ secrets.SNYK_CLIENT_ID != '' && secrets.SNYK_CLIENT_SECRET != ''}}"
-          has_ecr_role="${{ secrets.ECR_ROLE_TO_ASSUME != '' }}"
+          has_ecr_role="${{ secrets.ECR_ROLE_TO_ASSUME != '' || (secrets.DEPLOYMENT_ACCOUNT_ID != '' && inputs.ecr_role_name != '') }}"
 
           if [[ "$has_token" == 'false' && "$has_oauth" == 'false' ]]; then
             echo "::error::Either SNYK_TOKEN or both SNYK_CLIENT_ID and SNYK_CLIENT_SECRET must be set"
@@ -81,7 +98,7 @@ jobs:
           fi
 
           if [[ "${INPUTS_IMAGE_URI}" != '' && "$has_ecr_role" == 'false' ]]; then
-            echo "::error::image_uri was provided but no ECR role is configured. Set the ECR_ROLE_TO_ASSUME secret or pass the ecr_role input."
+            echo "::error::image_uri was provided but no ECR role is configured. Set ECR_ROLE_TO_ASSUME or provide DEPLOYMENT_ACCOUNT_ID and ecr_role_name."
             exit 1
           fi
 
@@ -100,15 +117,15 @@ jobs:
       - name: Configure AWS credentials for ECR access
         id: ecr-auth
         if: ${{ !cancelled() && env.has_ecr_role == 'true' }}
-        uses: ministryofjustice/laa-reusable-github-actions/.github/actions/ecr-auth@583a60502327d7b9b7701fdb11be9f7d096cf9f5 # SHA for main as of 12/06/2026
+        uses: $/.github/actions/ecr-auth
         with:
-          ecr_role: ${{ secrets.ECR_ROLE_TO_ASSUME }}
-          ecr_region: "eu-west-2"
+          ecr_role: ${{ secrets.ECR_ROLE_TO_ASSUME || (secrets.DEPLOYMENT_ACCOUNT_ID != '' && inputs.ecr_role_name != '' && format('arn:aws:iam::{0}:role/{1}', secrets.DEPLOYMENT_ACCOUNT_ID, inputs.ecr_role_name)) || '' }}
+          ecr_region: ${{ inputs.ecr_region || (inputs.environment != '' && vars.AWS_REGION) || 'eu-west-2' }}
           role-session-name: ${{ inputs.ecr_session_name }}
 
       - name: Obtain Short-lived token
         id: auth
-        uses: ministryofjustice/laa-reusable-github-actions/.github/actions/snyk-auth@6db001458db30ae747d9eb8eb25707ce52b359bc
+        uses: $/.github/actions/snyk-auth
         if: ${{ !cancelled() && env.has_token == 'false' && env.has_oauth == 'true' }}
         with:
           client_id: ${{ secrets.SNYK_CLIENT_ID }}
@@ -117,7 +134,7 @@ jobs:
       - name: Install Snyk CLI
         id: install-snyk
         if: ${{ !cancelled() && (env.has_token == 'true' || steps.auth.outcome == 'success') }}
-        uses: snyk/actions/setup@9adf32b1121593767fc3c057af55b55db032dc04
+        uses: snyk/actions/setup@9adf32b1121593767fc3c057af55b55db032dc04 # v1.0.0
 
       # snyk iac test can't parse raw Helm chart templates (they contain Go
       # templating syntax, not valid YAML). If iac_path looks like a Helm
@@ -129,7 +146,7 @@ jobs:
       - name: Set up Helm
         id: setup-helm
         if: ${{ !cancelled() && inputs.iac_path != '' && hashFiles(format('{0}/Chart.yaml', inputs.iac_path)) != '' }}
-        uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
 
       - name: Render Helm charts for IaC scanning
         id: render-iac
@@ -301,6 +318,6 @@ jobs:
 
       - name: Upload SARIF files
         if: always() && hashFiles('sarif/*.sarif') != ''
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: "sarif"
